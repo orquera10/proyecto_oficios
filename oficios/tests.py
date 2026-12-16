@@ -21,6 +21,43 @@ from .filters import OficioFilter
 from .models import Oficio, OficioMPA, OficioJudicial, Nota, Institucion, MovimientoOficio, oficio_upload_path
 
 
+class InstitucionCoordinacionEditTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username='coord_opd')
+        sector = Sector.objects.create(nombre='Coordinación OPD')
+        UsuarioPerfil.objects.create(usuario=self.user, id_sector=sector)
+        self.institucion = Institucion.objects.create(nombre='INSTITUCION ORIGINAL')
+        self.url = reverse('oficios:institucion_update', args=[self.institucion.pk])
+
+    def test_coordinacion_can_edit_and_see_links(self):
+        self.client.force_login(self.user)
+        for url in (reverse('oficios:institucion_list'),
+                    reverse('oficios:institucion_detail', args=[self.institucion.pk])):
+            self.assertContains(self.client.get(url), self.url)
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+        response = self.client.post(self.url, {
+            'nombre': 'Institucion actualizada', 'email': 'institucion@example.com',
+            'direccion': 'Nueva direccion',
+        })
+        self.assertRedirects(response, reverse('oficios:institucion_list'))
+        self.institucion.refresh_from_db()
+        self.assertEqual(self.institucion.nombre, 'INSTITUCION ACTUALIZADA')
+        self.assertEqual(self.institucion.email, 'institucion@example.com')
+        self.assertEqual(self.institucion.direccion, 'Nueva direccion')
+
+    def test_create_and_delete_remain_blocked(self):
+        self.client.force_login(self.user)
+        self.client.post(reverse('oficios:institucion_create'), {'nombre': 'OTRA'})
+        self.client.post(reverse('oficios:institucion_delete', args=[self.institucion.pk]))
+        self.assertEqual(list(Institucion.objects.values_list('pk', flat=True)), [self.institucion.pk])
+
+    def test_anonymous_cannot_edit(self):
+        self.assertEqual(self.client.get(self.url).status_code, 302)
+        self.client.post(self.url, {'nombre': 'OTRA'})
+        self.institucion.refresh_from_db()
+        self.assertEqual(self.institucion.nombre, 'INSTITUCION ORIGINAL')
+
+
 class OficioEditInstitucionTests(TestCase):
     def setUp(self):
         user = get_user_model().objects.create_user(username='editar_institucion')

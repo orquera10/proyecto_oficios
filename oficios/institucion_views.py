@@ -42,7 +42,7 @@ class InstitucionCreateView(CoordinacionOPDWriteBlockMixin, LoginRequiredMixin, 
         return super().form_valid(form)
 
 
-class InstitucionUpdateView(CoordinacionOPDWriteBlockMixin, LoginRequiredMixin, UpdateView):
+class InstitucionUpdateView(LoginRequiredMixin, UpdateView):
     model = Institucion
     form_class = InstitucionForm
     template_name = 'oficios/institucion_form.html'

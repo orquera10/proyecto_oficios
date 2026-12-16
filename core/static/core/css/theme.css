@@ -718,15 +718,32 @@ html[data-theme="dark"] .select2-container--bootstrap-5 .select2-dropdown {
     color: var(--text-900);
 }
 
-html[data-theme="dark"] .select2-container--bootstrap-5 .select2-results__option--highlighted {
+html[data-theme="dark"] .select2-container--bootstrap-5 .select2-dropdown .select2-results__options .select2-results__option--selected {
     background-color: #1a2738;
     color: var(--text-900);
 }
 
-html[data-theme="dark"] .select2-container--bootstrap-5 .select2-search__field {
+html[data-theme="dark"] .select2-container--bootstrap-5 .select2-dropdown .select2-results__options .select2-results__option--highlighted {
+    background-color: #1f5578;
+    color: #ffffff;
+}
+
+html[data-theme="dark"] .select2-container--bootstrap-5 .select2-dropdown .select2-search .select2-search__field {
     background-color: #0f1a28;
     color: var(--text-900);
     border-color: var(--border-200);
+    color-scheme: dark;
+}
+
+html[data-theme="dark"] .select2-container--bootstrap-5 .select2-dropdown .select2-search .select2-search__field:focus {
+    background-color: #0f1a28;
+    color: var(--text-900);
+    border-color: #6ea8fe;
+    box-shadow: 0 0 0 0.2rem rgba(110, 168, 254, 0.2);
+}
+
+html[data-theme="dark"] .select2-container--bootstrap-5 .select2-dropdown .select2-search .select2-search__field::placeholder {
+    color: var(--text-600);
 }
 
 html[data-theme="dark"] .pagination .page-link {
