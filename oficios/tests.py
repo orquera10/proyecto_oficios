@@ -409,6 +409,28 @@ class OficioMultiInstitucionTests(TestCase):
         self.instituciones = [Institucion.objects.create(nombre=nombre) for nombre in ('Primera', 'Segunda')]
         self.caso = Caso.objects.create(usuario=self.user)
 
+    def test_layout_mpa_en_alta_y_edicion(self):
+        mpa = OficioMPA.objects.create(nro_oficio='401/25')
+        alta = reverse('oficios:create_tipo', args=['mpa'])
+        editar = reverse('oficios:update', args=[mpa.pk])
+        for url, destino in [(alta, 'instituciones'), (editar, 'institucion')]:
+            with self.subTest(url=url):
+                pagina = self.client.get(url)
+                self.assertContains(pagina, 'class="mpa-fields"', count=1)
+                self.assertContains(pagina, 'Número de oficio MPA')
+                self.assertContains(pagina, f'name="{destino}"', count=1)
+                for campo in ('legajo', 'denuncia', 'numero_interno', 'fecha_emision',
+                              'fecha_vencimiento', 'plazo_horas', 'archivo_pdf'):
+                    self.assertContains(pagina, f'id="id_{campo}"', count=1)
+                self.assertContains(pagina, 'id="plazo-unidad-horas"', count=1)
+                self.assertContains(pagina, 'id="plazo-unidad-dias"', count=1)
+
+    def test_otros_documentos_conservan_formulario(self):
+        for tipo in ('judicial', 'nota'):
+            pagina = self.client.get(reverse('oficios:create_tipo', args=[tipo]))
+            self.assertNotContains(pagina, 'class="mpa-fields"')
+            self.assertContains(pagina, 'id="plazo-unidad-dias"', count=1)
+
     def test_edit_cannot_reuse_sibling_institution(self):
         for tipo, model, extra in (
             ('mpa', OficioMPA, {'nro_oficio': '401/25'}),

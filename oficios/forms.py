@@ -140,6 +140,24 @@ class OficioForm(forms.ModelForm):
         return instance
 
 
+def configurar_mpa(form):
+    """Presentación común al alta y a la edición del oficio MPA."""
+    form.es_mpa = True
+    for nombre, etiqueta in {
+        'nro_oficio': 'Número de oficio MPA',
+        'denuncia': 'Número de denuncia',
+        'legajo': 'Número de legajo',
+        'caratula_oficio': 'Carátula del documento',
+    }.items():
+        form.fields[nombre].label = etiqueta
+    form.fields['nro_oficio'].required = True
+    form.fields['nro_oficio'].help_text = 'Ejemplo: 401/25'
+    form.fields['legajo'].help_text = 'Ejemplo: P-28547/2025'
+    form.fields['numero_interno'].help_text = ''
+    form.fields['caratula_oficio'].widget.attrs['placeholder'] = 'Escriba la carátula del oficio'
+    form.fields['archivo_pdf'].help_text = 'PDF, ZIP o RAR de hasta 10 MB.'
+
+
 class OficioUpdateForm(OficioForm):
     class Meta(OficioForm.Meta):
         fields = [field for field in OficioForm.Meta.fields if field not in ('instituciones', 'caso')] + ['institucion']
@@ -153,6 +171,8 @@ class OficioUpdateForm(OficioForm):
         self.fields.pop('instituciones', None)
         self.fields['institucion'].queryset = Institucion.objects.order_by('nombre')
         self.fields['institucion'].empty_label = 'Sin institución'
+        if self.instance.tipo_documento == Oficio.TIPO_DOCUMENTO_MPA:
+            configurar_mpa(self)
 
 
 class OficioMPAForm(OficioForm):
@@ -170,18 +190,10 @@ class OficioMPAForm(OficioForm):
             'denuncia': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej: 12345'}),
             'legajo': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej: P-28547/2025'}),
         }
-        labels = {
-            **OficioForm.Meta.labels,
-            'nro_oficio': 'Numero de Oficio MPA',
-            'denuncia': 'Numero de Denuncia',
-            'legajo': 'Numero de Legajo',
-        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['nro_oficio'].required = True
-        self.fields['nro_oficio'].help_text = 'Formato: 401/25'
-        self.fields['legajo'].help_text = 'Formato: P-28547/2025'
+        configurar_mpa(self)
 
 
 class OficioJudicialForm(OficioForm):

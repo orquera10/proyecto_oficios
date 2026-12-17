@@ -1,6 +1,43 @@
 {% extends 'base.html' %}
 {% load crispy_forms_tags %}
 
+{% block extra_css %}
+{% if form.es_mpa %}
+<style>
+    .mpa-fields .row > * { min-width: 0; }
+    .mpa-fields .mb-3 { margin-bottom: 0 !important; }
+    .mpa-fields .form-text { font-size: .82rem; color: var(--text-600); }
+    .mpa-fields .form-control, .mpa-fields .btn-group { min-height: 2.5rem; }
+    .mpa-fields .btn-group label { display: grid; place-content: center; padding-inline: .45rem; }
+    .mpa-fields .select2-container { max-width: 100%; }
+    .mpa-fields .select2-selection { min-height: 2.5rem; }
+    .mpa-fields .mpa-section {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        color: var(--text-700);
+        font-size: 1rem;
+        font-weight: 600;
+        margin: 1.25rem 0 .85rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--border-200);
+    }
+    .mpa-fields .mpa-section i { color: var(--brand-500); }
+    html[data-theme="dark"] .mpa-fields .mpa-section i { color: var(--accent-300); }
+    html[data-theme="dark"] .mpa-fields input[type="datetime-local"] { color-scheme: dark; }
+    html[data-theme="dark"] .mpa-fields input:-webkit-autofill {
+        -webkit-text-fill-color: var(--text-900);
+        -webkit-box-shadow: 0 0 0 1000px #0f1a28 inset;
+    }
+    @media (max-width: 575.98px) {
+        .mpa-fields .form-control { min-width: 0; }
+        .oficio-form-card .card-body { padding: .75rem; }
+        .oficio-form-card .card-header .d-flex { flex-wrap: wrap; }
+    }
+</style>
+{% endif %}
+{% endblock %}
+
 {% block content %}
 <div class="container">
     <div class="row">
@@ -32,10 +69,13 @@
                         <!-- Datos principales del oficio -->
                         <div class="card mb-4">
                             <div class="card-header bg-light">
-                                <h5 class="mb-0">Datos del Documento</h5>
+                                <h5 class="mb-0">{% if form.es_mpa %}Identificación del oficio{% else %}Datos del Documento{% endif %}</h5>
                             </div>
                             <div class="card-body">
                                 {{ form.caso }}
+                                {% if form.es_mpa %}
+                                    {% include 'oficios/_campos_mpa.html' %}
+                                {% else %}
                                 <div class="row g-3">
                                     <div class="col-12 col-md-4">
                                         {{ form.nro_oficio|as_crispy_field }}
@@ -65,18 +105,7 @@
                                         {{ form.plazo_horas|as_crispy_field }}
                                     </div>
                                     <div class="col-12 col-md-2 pe-md-2">
-                                        <label class="form-label d-block">Unidad de plazo</label>
-                                        <div class="btn-group w-100" role="group" aria-label="Unidad de plazo">
-                                            <input type="radio" class="btn-check" name="plazo_unidad" id="plazo-unidad-horas" value="horas" {% if form.plazo_unidad.value == 'horas' or not form.plazo_unidad.value %}checked{% endif %}>
-                                            <label class="btn btn-outline-primary flex-fill" for="plazo-unidad-horas">Horas</label>
-                                            <input type="radio" class="btn-check" name="plazo_unidad" id="plazo-unidad-dias" value="dias" {% if form.plazo_unidad.value == 'dias' %}checked{% endif %}>
-                                            <label class="btn btn-outline-primary flex-fill" for="plazo-unidad-dias">Días</label>
-                                        </div>
-                                        {% if form.plazo_unidad.errors %}
-                                            <div class="invalid-feedback d-block">
-                                                {{ form.plazo_unidad.errors|join:", " }}
-                                            </div>
-                                        {% endif %}
+                                        {% include 'oficios/_unidad_plazo.html' %}
                                     </div>
                                     <div class="col-12 col-md-4 ps-md-1">
                                         {{ form.fecha_vencimiento|as_crispy_field }}
@@ -101,10 +130,9 @@
                                         {% endif %}
                                     </div>
                                 </div>
+                                {% endif %}
                             </div>
                         </div>
-
-                        <!-- Sección de Datos del Oficio -->
 
                         <div class="mt-4">
                             <button type="submit" class="btn btn-primary">
@@ -134,7 +162,7 @@ $(document).ready(function() {
     $('select').select2({
         theme: 'bootstrap-5',
         width: '100%',
-        placeholder: 'Seleccione una opcion',
+        placeholder: 'Seleccione una opción',
         allowClear: true,
         dropdownParent: $('#oficio-form'),
         dropdownAutoWidth: true

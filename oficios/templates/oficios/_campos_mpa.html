@@ -1,0 +1,36 @@
+{% load crispy_forms_tags %}
+<div class="mpa-fields">
+    <div class="row g-3">
+        <div class="col-12 col-sm-6 col-lg-3">{{ form.nro_oficio|as_crispy_field }}</div>
+        <div class="col-12 col-sm-6 col-lg-3">{{ form.numero_interno|as_crispy_field }}</div>
+        <div class="col-12 col-sm-6 col-lg-3">{{ form.denuncia|as_crispy_field }}</div>
+        <div class="col-12 col-sm-6 col-lg-3">{{ form.legajo|as_crispy_field }}</div>
+    </div>
+
+    <h5 class="mpa-section"><i class="bi bi-calendar3" aria-hidden="true"></i>Fechas y plazo</h5>
+    <div class="row g-3">
+        <div class="col-12 col-lg-4">{{ form.fecha_emision|as_crispy_field }}</div>
+        <div class="col-4 col-lg-2">{{ form.plazo_horas|as_crispy_field }}</div>
+        <div class="col-8 col-lg-2">{% include 'oficios/_unidad_plazo.html' %}</div>
+        <div class="col-12 col-lg-4">{{ form.fecha_vencimiento|as_crispy_field }}</div>
+    </div>
+
+    <h5 class="mpa-section"><i class="bi bi-file-earmark-text" aria-hidden="true"></i>Origen y carátula</h5>
+    <div class="row g-3">
+        <div class="col-12 col-md-6">{{ form.juzgado|as_crispy_field }}</div>
+        <div class="col-12 col-md-6">{{ form.caratula|as_crispy_field }}</div>
+        <div class="col-12">{{ form.caratula_oficio|as_crispy_field }}</div>
+    </div>
+
+    <h5 class="mpa-section"><i class="bi bi-paperclip" aria-hidden="true"></i>Adjunto y destino</h5>
+    <div class="row g-3">
+        <div class="col-12 col-md-6">{{ form.archivo_pdf|as_crispy_field }}</div>
+        <div class="col-12 col-md-6">
+            {% if form.institucion %}
+                {{ form.institucion|as_crispy_field }}
+            {% else %}
+                {{ form.instituciones|as_crispy_field }}
+            {% endif %}
+        </div>
+    </div>
+</div>

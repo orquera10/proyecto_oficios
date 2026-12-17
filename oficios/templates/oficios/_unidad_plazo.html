@@ -1,0 +1,12 @@
+<label class="form-label d-block">Unidad de plazo</label>
+<div class="btn-group w-100" role="group" aria-label="Unidad de plazo">
+    <input type="radio" class="btn-check" name="plazo_unidad" id="plazo-unidad-horas" value="horas" {% if form.plazo_unidad.value == 'horas' or not form.plazo_unidad.value %}checked{% endif %}>
+    <label class="btn btn-outline-primary flex-fill" for="plazo-unidad-horas">Horas</label>
+    <input type="radio" class="btn-check" name="plazo_unidad" id="plazo-unidad-dias" value="dias" {% if form.plazo_unidad.value == 'dias' %}checked{% endif %}>
+    <label class="btn btn-outline-primary flex-fill" for="plazo-unidad-dias">Días</label>
+</div>
+{% if form.plazo_unidad.errors %}
+    <div class="invalid-feedback d-block">
+        {{ form.plazo_unidad.errors|join:", " }}
+    </div>
+{% endif %}
