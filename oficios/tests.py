@@ -61,6 +61,7 @@ class InstitucionCoordinacionEditTests(TestCase):
 class OficioEditInstitucionTests(TestCase):
     def setUp(self):
         user = get_user_model().objects.create_user(username='editar_institucion')
+        UsuarioPerfil.objects.create(usuario=user, id_sector=Sector.objects.create(nombre='Informatica'))
         self.client.force_login(user)
         self.anterior = Institucion.objects.create(nombre='Anterior')
         self.nueva = Institucion.objects.create(nombre='Nueva')
@@ -95,8 +96,6 @@ class OficioEditInstitucionTests(TestCase):
 
     def test_edit_buttons_hidden_after_assignment_for_authorized_user(self):
         user = get_user_model().objects.get(username='editar_institucion')
-        sector = Sector.objects.create(nombre='Informatica')
-        UsuarioPerfil.objects.create(usuario=user, id_sector=sector)
         caso = Caso.objects.create(usuario=user)
         self.oficio.caso = caso
         self.oficio.save()
@@ -142,6 +141,7 @@ class OficioEditInstitucionTests(TestCase):
 class AsignacionEmailTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(username='asignacion_mail')
+        UsuarioPerfil.objects.create(usuario=self.user, id_sector=Sector.objects.create(nombre='Coordinación OPD'))
         self.client.force_login(self.user)
         self.media = tempfile.TemporaryDirectory()
         self.addCleanup(self.media.cleanup)
@@ -262,6 +262,7 @@ class AsignacionEmailTests(TestCase):
         self.assertNotIn('SOLICITAR INFORME', mail.outbox[0].body)
 
     def test_response_has_no_email_option_and_never_sends(self):
+        self.client.post(self.url, self.data)
         url = reverse('oficios:responder', args=[self.oficio.pk])
         self.assertNotContains(self.client.get(url), 'name="enviar_email"')
         with self.captureOnCommitCallbacks(execute=True) as callbacks:
@@ -346,7 +347,8 @@ class OficioRevisionTests(TestCase):
                 if role == 'Coordinacion OPD':
                     self.assertContains(detail, 'data-bs-target="#asignarModal"')
                 else:
-                    self.assertNotContains(detail, 'data-bs-target="#asignarModal"')
+                    self.assertNotContains(detail, 'data-bs-target="#asignarModal"',
+                                           status_code=403 if role == 'Profesional' else 200)
                     self.post(role, 'enviar', {'nuevo_estado': 'asignado', 'institucion': self.destino.pk})
                 self.post(role, 'responder', {'respuesta': 'No corresponde', 'fecha_hora': '2026-09-16T10:00'})
                 self.oficio.refresh_from_db()
@@ -359,7 +361,8 @@ class OficioRevisionTests(TestCase):
             if role == 'Coordinacion OPD':
                 self.assertContains(detail, 'id="btnResponder"')
             else:
-                self.assertNotContains(detail, 'id="btnResponder"')
+                self.assertNotContains(detail, 'id="btnResponder"',
+                                       status_code=403 if role == 'Profesional' else 200)
                 self.post(role, 'responder', {'respuesta': 'No corresponde', 'fecha_hora': '2026-09-16T10:00'})
         self.assertEqual(self.oficio.respuestas.count(), 0)
 
@@ -393,7 +396,7 @@ class OficioRevisionTests(TestCase):
 
     def test_removing_approval_restores_review_action(self):
         self.post('Coordinador', 'validar_coord')
-        self.post('Coordinador', 'validar_coord')
+        self.post('Coordinador', 'validar_coord', {'accion': 'revocar'})
         response = self.client.get(reverse('oficios:detail', args=[self.oficio.pk]))
         self.assertContains(response, 'data-bs-target="#revisionModal"')
 
@@ -401,6 +404,7 @@ class OficioRevisionTests(TestCase):
 class OficioMultiInstitucionTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(username='multi_institucion')
+        UsuarioPerfil.objects.create(usuario=self.user, id_sector=Sector.objects.create(nombre='Despacho Niñez'))
         self.client.force_login(self.user)
         self.instituciones = [Institucion.objects.create(nombre=nombre) for nombre in ('Primera', 'Segunda')]
         self.caso = Caso.objects.create(usuario=self.user)
@@ -546,6 +550,7 @@ class OficioMultiInstitucionTests(TestCase):
 class DniNinoFilterTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(username='dni_filter')
+        UsuarioPerfil.objects.create(usuario=self.user, id_sector=Sector.objects.create(nombre='Despacho Niñez'))
         caso = Caso.objects.create(usuario=self.user)
         caso.ninos.add(
             Nino.objects.create(nombre='Ana', apellido='Prueba', dni='51.108.431'),
@@ -614,6 +619,7 @@ class NumeroInternoTests(TestCase):
         results = OficioFilter({'busqueda': '00987'}).qs
         self.assertEqual(list(results), [oficio])
         user = get_user_model().objects.create_user(username='internos')
+        UsuarioPerfil.objects.create(usuario=user, id_sector=Sector.objects.create(nombre='Despacho Niñez'))
         self.client.force_login(user)
         for url in (reverse('oficios:list'), reverse('oficios:detail', args=[oficio.pk])):
             with self.subTest(url=url):

@@ -16,6 +16,7 @@ from .profesional_views import (
 app_name = 'oficios'
 
 urlpatterns = [
+    path('<int:pk>/adjunto/<str:tipo>/<int:referencia>/', views.adjunto, name='adjunto'),
     path('', views.OficioListView.as_view(), name='list'),
     path('nuevo/', views.DocumentoTipoSelectView.as_view(), name='create'),
     path('nuevo/<str:tipo>/', views.OficioCreateView.as_view(), name='create_tipo'),

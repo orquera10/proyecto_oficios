@@ -5,12 +5,12 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import Q
-import unicodedata
+from oficios.permissions import permisos, SectorRequeridoMixin
 
 from .models import Caso, CasoNino, CasoParte
 from .forms import CasoForm, CasoNinoFormSet, CasoParteFormSet
 
-class CasoListView(LoginRequiredMixin, ListView):
+class CasoListView(SectorRequeridoMixin, ListView):
     model = Caso
     template_name = 'casos/caso_list.html'
     context_object_name = 'casos'
@@ -45,21 +45,19 @@ class CasoListView(LoginRequiredMixin, ListView):
             context['total_cerrados'] = 0
         return context
     
-class CasoCreateView(LoginRequiredMixin, CreateView):
+class GestionCasoMixin:
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and not permisos(request.user)['gestion']:
+            messages.error(request, 'No tiene permisos para modificar casos.')
+            return redirect('casos:list')
+        return super().dispatch(request, *args, **kwargs)
+
+
+class CasoCreateView(LoginRequiredMixin, GestionCasoMixin, CreateView):
     model = Caso
     form_class = CasoForm
     template_name = 'casos/caso_form.html'
 
-    def dispatch(self, request, *args, **kwargs):
-        perfil = getattr(request.user, 'perfil', None)
-        raw_nombre = getattr(getattr(perfil, 'id_sector', None), 'nombre', '') or ''
-        # Normalizar eliminando acentos y a minúsculas para comparar de forma robusta
-        norm = unicodedata.normalize('NFKD', raw_nombre)
-        sector_nombre = ''.join(c for c in norm if not unicodedata.combining(c)).lower()
-        if 'coordinacion opd' in sector_nombre:
-            messages.error(request, 'No tiene permisos para crear casos.')
-            return redirect('casos:list')
-        return super().dispatch(request, *args, **kwargs)
 
     def get_success_url(self):
         return reverse_lazy('casos:detail', kwargs={'pk': self.object.pk})
@@ -111,7 +109,7 @@ class CasoCreateView(LoginRequiredMixin, CreateView):
             messages.error(self.request, f'Error al guardar el caso: {str(e)}')
             return self.form_invalid(form)
 
-class CasoUpdateView(LoginRequiredMixin, UpdateView):
+class CasoUpdateView(LoginRequiredMixin, GestionCasoMixin, UpdateView):
     model = Caso
     form_class = CasoForm
     template_name = 'casos/caso_form.html'
@@ -163,7 +161,7 @@ class CasoUpdateView(LoginRequiredMixin, UpdateView):
             else:
                 return self.render_to_response(self.get_context_data(form=form))
 
-class CasoDetailView(LoginRequiredMixin, DetailView):
+class CasoDetailView(SectorRequeridoMixin, DetailView):
     model = Caso
     template_name = 'casos/caso_detail.html'
     context_object_name = 'caso'
@@ -187,7 +185,7 @@ class CasoDetailView(LoginRequiredMixin, DetailView):
         # directamente a través del objeto caso usando caso.caso_ninos.all() y caso.caso_partes.all()
         return context
 
-class CasoDeleteView(LoginRequiredMixin, DeleteView):
+class CasoDeleteView(LoginRequiredMixin, GestionCasoMixin, DeleteView):
     model = Caso
     template_name = 'casos/caso_confirm_delete.html'
     success_url = reverse_lazy('casos:list')
@@ -205,11 +203,13 @@ class CasoDeleteView(LoginRequiredMixin, DeleteView):
                 queryset = queryset.filter(usuario=self.request.user)
         return queryset
     
-    def delete(self, request, *args, **kwargs):
-        caso = self.get_object()
-        # Bloquear eliminación si el caso tiene oficios asociados
-        if hasattr(caso, 'oficios') and caso.oficios.exists():
-            messages.error(request, 'No se puede eliminar el caso porque tiene oficios asociados.')
+    http_method_names = ['get', 'post', 'head', 'options']
+
+    @transaction.atomic
+    def form_valid(self, form):
+        caso = get_object_or_404(self.get_queryset().select_for_update(of=('self',)), pk=self.object.pk)
+        if caso.oficios.exists():
+            messages.error(self.request, 'No se puede eliminar el caso porque tiene oficios asociados.')
             return redirect('casos:detail', pk=caso.pk)
-        messages.success(request, 'Caso eliminado exitosamente.')
-        return super().delete(request, *args, **kwargs)
+        messages.success(self.request, 'Caso eliminado exitosamente.')
+        return super().form_valid(form)

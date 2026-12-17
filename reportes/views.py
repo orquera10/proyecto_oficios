@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 
-from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from oficios.permissions import permisos
 from django.db.models import Count
 from django.db.models.functions import TruncMonth
 from django.utils import timezone
@@ -9,8 +10,11 @@ from django.views.generic import TemplateView
 from oficios.models import MovimientoOficio, Oficio, Respuesta
 
 
-class DashboardView(LoginRequiredMixin, TemplateView):
+class DashboardView(LoginRequiredMixin, UserPassesTestMixin, TemplateView):
     template_name = 'reportes/dashboard.html'
+
+    def test_func(self):
+        return permisos(self.request.user)['reportes']
 
     def _parse_date(self, value):
         """Convert a YYYY-MM-DD string into a date object or return None."""

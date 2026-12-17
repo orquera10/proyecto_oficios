@@ -142,7 +142,7 @@ class OficioForm(forms.ModelForm):
 
 class OficioUpdateForm(OficioForm):
     class Meta(OficioForm.Meta):
-        fields = [field for field in OficioForm.Meta.fields if field != 'instituciones'] + ['institucion']
+        fields = [field for field in OficioForm.Meta.fields if field not in ('instituciones', 'caso')] + ['institucion']
         widgets = {
             **OficioForm.Meta.widgets,
             'institucion': forms.Select(attrs={'class': 'form-control'}),

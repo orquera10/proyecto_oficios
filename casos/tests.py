@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 from personas.models import Nino
 from oficios.models import Oficio
+from core.models import Sector, UsuarioPerfil
 from .models import Caso
 from .filters import CasoFilter
 
@@ -12,6 +13,7 @@ from .filters import CasoFilter
 class CasoFilterTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(username='filtros_casos')
+        UsuarioPerfil.objects.create(usuario=self.user, id_sector=Sector.objects.create(nombre='Despacho Niñez'))
         self.caso = Caso.objects.create(usuario=self.user)
         self.caso.ninos.add(
             Nino.objects.create(nombre='Ana', apellido='Prueba', dni='51.108.431'),
@@ -44,7 +46,6 @@ class CasoFilterTests(TestCase):
         self.assertNotContains(response, self.otro.codigo)
 
     def test_related_office_filters_match_same_document_without_duplicate_cases(self):
-        from oficios.models import Oficio
 
         oficio = Oficio.objects.create(caso=self.caso, codigo='OF-00010-2026', numero_interno='007543')
         Oficio.objects.create(caso=self.caso, numero_interno='007543')

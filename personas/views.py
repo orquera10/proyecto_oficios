@@ -1,4 +1,6 @@
-import unicodedata
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from oficios.permissions import permisos, SectorRequeridoMixin
 
 from django.contrib import messages
 from django.contrib.messages.views import SuccessMessageMixin
@@ -13,35 +15,24 @@ from .models import Nino, Parte
 from .forms import NinoForm, ParteForm
 
 
-def _is_coordinacion_opd(user):
-    try:
-        sector = getattr(getattr(user, 'perfil', None), 'id_sector', None)
-        raw_nombre = getattr(sector, 'nombre', '') or ''
-        norm = unicodedata.normalize('NFKD', raw_nombre)
-        sector_nombre = ''.join(c for c in norm if not unicodedata.combining(c)).lower()
-        return 'coordinacion opd' in sector_nombre
-    except Exception:
-        return False
+class GestionPersonasMixin(SectorRequeridoMixin):
+    permiso = 'gestion'
+    http_method_names = ['get', 'post', 'head', 'options']
 
 
-class CoordinacionOPDWriteBlockMixin:
-    def dispatch(self, request, *args, **kwargs):
-        if _is_coordinacion_opd(request.user):
-            messages.error(request, 'No tiene permisos para gestionar personas.')
-            return redirect('personas:nino_list')
-        return super().dispatch(request, *args, **kwargs)
-
-
+@login_required
 def personas_home(request):
+    if not permisos(request.user)['lectura']:
+        raise PermissionDenied
     context = {
         'ninos_url': reverse_lazy('personas:nino_list'),
         'partes_url': reverse_lazy('personas:parte_list'),
-        'can_manage_personas': not _is_coordinacion_opd(request.user),
+        'can_manage_personas': permisos(request.user)['gestion'],
     }
     return render(request, 'personas/home.html', context)
 
 # Vistas para el modelo Nino
-class NinoListView(ListView):
+class NinoListView(SectorRequeridoMixin, ListView):
     model = Nino
     template_name = 'personas/nino_list.html'
     context_object_name = 'ninos'
@@ -56,24 +47,24 @@ class NinoListView(ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['filter'] = getattr(self, 'filterset', NinoFilter(self.request.GET, queryset=self.get_queryset()))
-        context['can_manage_personas'] = not _is_coordinacion_opd(self.request.user)
+        context['can_manage_personas'] = permisos(self.request.user)['gestion']
         return context
 
-class NinoCreateView(CoordinacionOPDWriteBlockMixin, SuccessMessageMixin, CreateView):
+class NinoCreateView(GestionPersonasMixin, SuccessMessageMixin, CreateView):
     model = Nino
     form_class = NinoForm
     template_name = 'personas/nino_form.html'
     success_url = reverse_lazy('personas:nino_list')
     success_message = _("El niño ha sido creado exitosamente.")
 
-class NinoUpdateView(CoordinacionOPDWriteBlockMixin, SuccessMessageMixin, UpdateView):
+class NinoUpdateView(GestionPersonasMixin, SuccessMessageMixin, UpdateView):
     model = Nino
     form_class = NinoForm
     template_name = 'personas/nino_form.html'
     success_url = reverse_lazy('personas:nino_list')
     success_message = _("El niño ha sido actualizado exitosamente.")
 
-class NinoDetailView(DetailView):
+class NinoDetailView(SectorRequeridoMixin, DetailView):
     model = Nino
     template_name = 'personas/nino_detail.html'
     context_object_name = 'nino'
@@ -94,11 +85,11 @@ class NinoDetailView(DetailView):
         if 'page' in get_copy:
             del get_copy['page']
         context['get_copy'] = get_copy
-        context['can_manage_personas'] = not _is_coordinacion_opd(self.request.user)
+        context['can_manage_personas'] = permisos(self.request.user)['gestion']
         
         return context
 
-class NinoDeleteView(CoordinacionOPDWriteBlockMixin, DeleteView):
+class NinoDeleteView(GestionPersonasMixin, DeleteView):
     model = Nino
     template_name = 'personas/nino_confirm_delete.html'
     success_url = reverse_lazy('personas:nino_list')
@@ -126,7 +117,7 @@ class NinoDeleteView(CoordinacionOPDWriteBlockMixin, DeleteView):
         return super().post(request, *args, **kwargs)
 
 # Vistas para el modelo Parte
-class ParteListView(ListView):
+class ParteListView(SectorRequeridoMixin, ListView):
     model = Parte
     template_name = 'personas/parte_list.html'
     context_object_name = 'partes'
@@ -141,24 +132,24 @@ class ParteListView(ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['filter'] = getattr(self, 'filterset', ParteFilter(self.request.GET, queryset=self.get_queryset()))
-        context['can_manage_personas'] = not _is_coordinacion_opd(self.request.user)
+        context['can_manage_personas'] = permisos(self.request.user)['gestion']
         return context
 
-class ParteCreateView(CoordinacionOPDWriteBlockMixin, SuccessMessageMixin, CreateView):
+class ParteCreateView(GestionPersonasMixin, SuccessMessageMixin, CreateView):
     model = Parte
     form_class = ParteForm
     template_name = 'personas/parte_form.html'
     success_url = reverse_lazy('personas:parte_list')
     success_message = _("La parte ha sido creada exitosamente.")
 
-class ParteUpdateView(CoordinacionOPDWriteBlockMixin, SuccessMessageMixin, UpdateView):
+class ParteUpdateView(GestionPersonasMixin, SuccessMessageMixin, UpdateView):
     model = Parte
     form_class = ParteForm
     template_name = 'personas/parte_form.html'
     success_url = reverse_lazy('personas:parte_list')
     success_message = _("La parte ha sido actualizada exitosamente.")
 
-class ParteDetailView(DetailView):
+class ParteDetailView(SectorRequeridoMixin, DetailView):
     model = Parte
     template_name = 'personas/parte_detail.html'
     context_object_name = 'parte'
@@ -179,11 +170,11 @@ class ParteDetailView(DetailView):
         if 'page' in get_copy:
             del get_copy['page']
         context['get_copy'] = get_copy
-        context['can_manage_personas'] = not _is_coordinacion_opd(self.request.user)
+        context['can_manage_personas'] = permisos(self.request.user)['gestion']
         
         return context
 
-class ParteDeleteView(CoordinacionOPDWriteBlockMixin, DeleteView):
+class ParteDeleteView(GestionPersonasMixin, DeleteView):
     model = Parte
     template_name = 'personas/parte_confirm_delete.html'
     success_url = reverse_lazy('personas:parte_list')

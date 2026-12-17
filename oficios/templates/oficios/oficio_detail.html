@@ -27,154 +27,51 @@
             <h2 class="mb-0 oficio-detail-title">Detalle del {{ oficio.get_tipo_documento_display|default:"Documento" }} {{ oficio.codigo|default:oficio.id }}</h2>
         </div>
         <div class="d-flex flex-wrap gap-2 align-items-center justify-content-end ms-auto">
-            {% if correccion_en_curso %}
-                {% if es_coordinacion_opd %}
-                    {% if oficio.estado == 'en_revision' or oficio.estado == 'devuelto' or oficio.estado == 'derivado' %}
-                    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#asignarModal">
-                        <i class="fas fa-user-check me-1"></i> Asignar
-                    </button>
-                    {% elif oficio.estado == 'asignado' %}
-                    <a href="{% url 'oficios:responder' oficio.pk %}" class="btn btn-success" id="btnResponder">
-                        <i class="fas fa-reply me-1"></i> Responder
-                    </a>
-                    {% endif %}
-                {% endif %}
-            {% else %}
-            {% if user.perfil.id_sector and user.perfil.id_sector.nombre|slugify == 'informatica' %}
+            {% if 'asignar' in acciones %}
             <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#asignarModal">
                 <i class="fas fa-user-check me-1"></i> Asignar
             </button>
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#movimientoModal">
-                <i class="fas fa-exchange-alt me-1"></i> Mover
-            </button>
+            {% endif %}
+            {% if 'responder' in acciones %}
             <a href="{% url 'oficios:responder' oficio.pk %}" class="btn btn-success" id="btnResponder">
                 <i class="fas fa-reply me-1"></i> Responder
             </a>
+            {% endif %}
+            {% if 'enviar' in acciones %}
             <button type="button" id="btnEnviarOficio" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#enviarModal">
                 <i class="fas fa-paper-plane me-1"></i> Enviar
             </button>
             {% endif %}
-            {% if user.perfil.id_sector and user.perfil.id_sector.nombre|slugify == 'informatica' or user.perfil.id_sector and 'despacho' in user.perfil.id_sector.nombre|lower %}
-            {% if oficio.estado == 'cargado' %}
+            {% if 'editar' in acciones %}
             <a href="{% url 'oficios:update' oficio.pk %}" class="btn btn-warning">
                 <i class="bi bi-pencil-square me-1"></i> Editar
             </a>
             {% endif %}
-            {% endif %}
-            {% if user.perfil.id_sector and user.perfil.id_sector.nombre|slugify == 'coordinador' %}
-            {% if oficio.estado == 'respondido' %}
+            {% if 'validar_coord' in acciones %}
             <form method="post" action="{% url 'oficios:validar_coord' oficio.pk %}" class="d-inline js-validar-oficio" data-validar-tipo="coordinación" data-accion="{% if oficio.validado_coord %}quitar{% else %}validar{% endif %}">
                 {% csrf_token %}
+                <input type="hidden" name="accion" value="{% if oficio.validado_coord %}revocar{% else %}validar{% endif %}">
                 <button type="submit" class="btn btn-primary">
                     {% if oficio.validado_coord %}Quitar validación coordinación{% else %}Validar coordinación{% endif %}
                 </button>
             </form>
-            {% endif %}
-            {% elif user.perfil.id_sector and user.perfil.id_sector.nombre|slugify == 'director-ninez' or user.perfil.id_sector and user.perfil.id_sector.nombre|slugify == 'director-de-ninez' %}
-            {% if oficio.estado == 'respondido' and oficio.validado_coord %}
+            {% elif 'validar_director' in acciones %}
             <form method="post" action="{% url 'oficios:validar_director' oficio.pk %}" class="d-inline js-validar-oficio" data-validar-tipo="dirección" data-accion="{% if oficio.validado_director %}quitar{% else %}validar{% endif %}">
                 {% csrf_token %}
+                <input type="hidden" name="accion" value="{% if oficio.validado_director %}revocar{% else %}validar{% endif %}">
                 <button type="submit" class="btn btn-primary">
                     {% if oficio.validado_director %}Quitar validación director{% else %}Validar director{% endif %}
                 </button>
             </form>
             {% endif %}
-            {% elif user.perfil.id_sector and user.perfil.id_sector.nombre|slugify == 'despacho-de-ninez' or user.perfil.id_sector and user.perfil.id_sector.nombre|slugify == 'despacho-ninez' %}
-            {% if oficio.estado == 'respondido' and oficio.validado_coord and oficio.validado_director %}
-            <button type="button" id="btnEnviarOficio" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#enviarModal">
-                <i class="fas fa-paper-plane me-1"></i> Enviar
-            </button>
-            {% endif %}
-            {% else %}
-            {% if oficio.estado == 'cargado' %}
-                {% if not user.perfil.id_sector or not 'despacho' in user.perfil.id_sector.nombre|lower %}
-                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#asignarModal">
-                    <i class="fas fa-user-check me-1"></i> Asignar
-                </button>
-                {% endif %}
-            {% elif oficio.estado == 'devuelto' or oficio.estado == 'derivado' %}
-                {% if user.perfil.id_sector and user.perfil.id_sector.nombre|slugify == 'coordinacion-opd' %}
-                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#asignarModal">
-                    <i class="fas fa-user-check me-1"></i> Asignar
-                </button>
-                {% endif %}
-            {% endif %}
-            {% if user.perfil.id_sector and not 'despacho' in user.perfil.id_sector.nombre|lower and oficio.estado == 'asignado' or user.perfil.id_sector and not 'despacho' in user.perfil.id_sector.nombre|lower and oficio.estado == 'incompetencia' %}
-            <a href="{% url 'oficios:responder' oficio.pk %}" class="btn btn-success" id="btnResponder">
-                <i class="fas fa-reply me-1"></i> Responder
-            </a>
-            {% endif %}
-            {% if user.perfil.id_sector and user.perfil.id_sector.nombre|slugify == 'coordinacion-opd' and oficio.incompetencia and oficio.estado == 'respondido' and oficio.validado_coord and oficio.validado_director %}
-            <button type="button" id="btnEnviarOficio" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#enviarModal">
-                <i class="fas fa-paper-plane me-1"></i> Enviar
-            </button>
-            {% endif %}
-            {% if user.perfil.id_sector and 'despacho' in user.perfil.id_sector.nombre|lower %}
-                
-            {% if oficio.estado == 'respondido' and oficio.validado_coord and oficio.validado_director %}
-            <button type="button" id="btnEnviarOficio" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#enviarModal">
-                <i class="fas fa-paper-plane me-1"></i> Enviar
-            </button>
-            {% endif %}
-            {% endif %}
-            {% endif %}
-            {% endif %}
-            {% if puede_enviar_revision %}
+            {% if 'revisar' in acciones %}
             <button type="button" class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#revisionModal">Enviar a revisión</button>
             {% endif %}
         </div>
 
-        <!-- Modal para mover el documento -->
-        <div class="modal fade" id="movimientoModal" tabindex="-1" aria-labelledby="movimientoModalLabel" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title" id="movimientoModalLabel">Mover {{ oficio.get_tipo_documento_display|default:"Documento" }} #{{ oficio.id }}</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    <form method="post" action="{% url 'oficios:enviar' oficio.pk %}">
-                        {% csrf_token %}
-                        <div class="modal-body">
-                            <div class="mb-3">
-                                <label for="nuevo_estado" class="form-label">Nuevo Estado</label>
-                                <select class="form-select" id="nuevo_estado" name="nuevo_estado" required>
-                                    {% for value, label in oficio.ESTADO_CHOICES %}
-                                        {% if value != oficio.estado and value != 'en_revision' %}
-                                            <option value="{{ value }}">{{ label }}</option>
-                                        {% endif %}
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="mb-3">
-                                <label for="institucion" class="form-label">Institución</label>
-                                <select class="form-select" id="institucion" name="institucion" required disabled>
-                                    {% for institucion in instituciones %}
-                                        <option value="{{ institucion.id }}" {% if institucion.id == oficio.institucion.id %}selected{% endif %}>
-                                            {{ institucion.nombre }}
-                                        </option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="mb-3">
-                                <label for="detalle" class="form-label">Detalle del movimiento</label>
-                                <textarea class="form-control" id="detalle" name="detalle" rows="3"></textarea>
-                            </div>
-                            <div class="mb-3">
-                                <label for="archivo_pdf_mover" class="form-label">Adjuntar PDF (opcional)</label>
-                                <input type="file" class="form-control" id="archivo_pdf_mover" name="archivo_pdf" accept=".pdf">
-                            </div>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                            <button type="submit" class="btn btn-primary">Guardar Movimiento</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
     </div>
 
-    {% if puede_enviar_revision %}
+    {% if 'revisar' in acciones %}
     <div class="modal fade" id="revisionModal" tabindex="-1" aria-labelledby="revisionModalLabel" aria-hidden="true">
         <div class="modal-dialog">
             <form class="modal-content" method="post" action="{% url 'oficios:enviar_revision' oficio.pk %}">
@@ -363,12 +260,14 @@
                     <i class="fas fa-external-link-alt me-1"></i>
                     <span class="fw-semibold">Ver Caso</span>
                 </a>
+            {% if 'vincular' in acciones %}
                 <form method="post" action="{% url 'oficios:desvincular_caso' oficio.pk %}">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-sm btn-outline-secondary" onclick="return confirm('¿Desvincular este oficio del caso?');">
                         <i class="bi bi-x-circle me-1"></i> Desvincular
                     </button>
                 </form>
+            {% endif %}
             </div>
         </div>
         <div class="card-body">
@@ -449,59 +348,16 @@
                 </div>
             </div>
         </div>
-        {# Modal para enviar (solo estado respondido) #}
-        <div class="modal fade" id="enviarModal" tabindex="-1" aria-labelledby="enviarModalLabel" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title" id="enviarModalLabel">Enviar {{ oficio.get_tipo_documento_display|default:"Documento" }} #{{ oficio.id }}</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    <form method="post" action="{% url 'oficios:enviar' oficio.pk %}" enctype="multipart/form-data" id="enviarForm">
-                        {% csrf_token %}
-                        <input type="hidden" name="nuevo_estado" value="enviado">
-                        {% if oficio.institucion %}
-                        <input type="hidden" name="institucion" value="{{ oficio.institucion.id }}">
-                        {% endif %}
-                        <div class="modal-body">
-                            <div class="mb-3">
-                                <label class="form-label">Agente/Juzgado</label>
-                                <input type="text" class="form-control" value="{{ oficio.juzgado.nombre|default:'-' }}" disabled>
-                            </div>
-                            {% if not oficio.institucion %}
-                            <div class="mb-3">
-                                <label for="institucion_enviar" class="form-label">Institución</label>\r\n                                <select class="form-select" id="institucion_enviar" name="institucion" required>
-                                    {% for institucion in instituciones %}
-                                        <option value="{{ institucion.id }}">{{ institucion.nombre }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            {% endif %}
-                            <div class="mb-3">
-                                <label for="detalle_enviar" class="form-label">Detalle</label>
-                            <textarea class="form-control" id="detalle_enviar" name="detalle" rows="3">SE ENVIO CORRECTAMENTE EL OFCIO AL AGENTE SOLICITANTE</textarea>
-                            </div>
-                            <div class="mb-3">
-                                <label for="archivo_pdf_enviar" class="form-label">Adjuntar PDF (opcional)</label>
-                                <input type="file" class="form-control" id="archivo_pdf_enviar" name="archivo_pdf" accept=".pdf">
-                            </div>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                            <button type="submit" class="btn btn-success">Confirmar Envío</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-        {% else %}
+    {% else %}
     <div class="card mt-4">
         <div class="card-header bg-info d-flex justify-content-between align-items-center">
             <h4 class="mb-0">Caso Relacionado</h4>
             <div class="d-flex gap-2">
+            {% if 'vincular' in acciones %}
                 <button type="button" class="btn btn-sm btn-outline-secondary d-flex align-items-center" data-bs-toggle="modal" data-bs-target="#asignarCasoModal">
                     <i class="bi bi-link-45deg me-1"></i> Vincular a caso existente
                 </button>
+            {% endif %}
             </div>
         </div>
         <div class="card-body">
@@ -509,6 +365,7 @@
                 <i class="fas fa-info-circle me-1"></i>
                 Este documento no tiene un caso asignado.
             </div>
+            {% if 'vincular' in acciones %}
             <!-- Modal seleccionar caso -->
             <div class="modal fade" id="asignarCasoModal" tabindex="-1" aria-labelledby="asignarCasoModalLabel" aria-hidden="true">
                 <div class="modal-dialog">
@@ -538,8 +395,57 @@
                     </div>
                 </div>
             </div>
+            {% endif %}
         </div>
     </div>
+    {% endif %}
+    {% if 'enviar' in acciones %}
+        {# Modal para enviar (solo estado respondido) #}
+        <div class="modal fade" id="enviarModal" tabindex="-1" aria-labelledby="enviarModalLabel" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="enviarModalLabel">Enviar {{ oficio.get_tipo_documento_display|default:"Documento" }} #{{ oficio.id }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <form method="post" action="{% url 'oficios:enviar' oficio.pk %}" enctype="multipart/form-data" id="enviarForm">
+                        {% csrf_token %}
+                        <input type="hidden" name="nuevo_estado" value="enviado">
+                        {% if oficio.institucion %}
+                        <input type="hidden" name="institucion" value="{{ oficio.institucion.id }}">
+                        {% endif %}
+                        <div class="modal-body">
+                            <div class="mb-3">
+                                <label class="form-label">Agente/Juzgado</label>
+                                <input type="text" class="form-control" value="{{ oficio.juzgado.nombre|default:'-' }}" disabled>
+                            </div>
+                            {% if not oficio.institucion %}
+                            <div class="mb-3">
+                                <label for="institucion_enviar" class="form-label">Institución</label>
+                                <select class="form-select" id="institucion_enviar" name="institucion" required>
+                                    {% for institucion in instituciones %}
+                                        <option value="{{ institucion.id }}">{{ institucion.nombre }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            {% endif %}
+                            <div class="mb-3">
+                                <label for="detalle_enviar" class="form-label">Detalle</label>
+                            <textarea class="form-control" id="detalle_enviar" name="detalle" rows="3">SE ENVIO CORRECTAMENTE EL OFCIO AL AGENTE SOLICITANTE</textarea>
+                            </div>
+                            <div class="mb-3">
+                                <label for="archivo_pdf_enviar" class="form-label">Adjuntar PDF (opcional)</label>
+                                <input type="file" class="form-control" id="archivo_pdf_enviar" name="archivo_pdf" accept=".pdf">
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn btn-success">Confirmar Envío</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
     {% endif %}
 </div>
 <div>
@@ -621,14 +527,14 @@
                             <td>{{ movimiento.institucion.nombre|default:"-" }}</td>
                             <td>
                                 {% if movimiento.archivo_pdf %}
-                                    <a class="btn btn-sm btn-outline-primary" href="{{ movimiento.archivo_pdf.url }}" target="_blank">
+                                    <a class="btn btn-sm btn-outline-primary" href="{% url 'oficios:adjunto' oficio.pk 'movimiento' movimiento.pk %}" target="_blank">
                                         <i class="fas fa-file-pdf me-1"></i>Ver
                                     </a>
                                 {% else %}
                                     <span class="text-muted">-</span>
                                 {% endif %}
                             </td>
-                            <td>{{ movimiento.detalle|truncatechars:50 }}</td>
+                            <td>{{ movimiento.detalle }}</td>
                         </tr>
                         {% empty %}
                         <tr>
@@ -655,12 +561,12 @@
                     {% with extension=oficio.archivo_pdf.name|lower|slice:"-4:" %}
                         {% if extension == '.pdf' %}
                             <div class="mb-3">
-                                <a href="{{ oficio.archivo_pdf.url }}" 
+                                <a href="{% url 'oficios:adjunto' oficio.pk 'original' oficio.pk %}"
                                    target="_blank" 
                                    class="btn btn-primary">
                                     <i class="fas fa-external-link-alt me-2"></i>Abrir en nueva pestaña
                                 </a>
-                                <a href="{{ oficio.archivo_pdf.url }}" 
+                                <a href="{% url 'oficios:adjunto' oficio.pk 'original' oficio.pk %}?descargar=1"
                                    download
                                    class="btn btn-outline-secondary ms-2">
                                     <i class="fas fa-download me-2"></i>Descargar
@@ -668,7 +574,7 @@
                                 <button type="button"
                                         class="btn btn-outline-primary ms-2"
                                         data-pdf-preview
-                                        data-pdf-url="{{ oficio.archivo_pdf.url }}">
+                                        data-pdf-url="{% url 'oficios:adjunto' oficio.pk 'original' oficio.pk %}">
                                     <i class="fas fa-eye me-2"></i>Previsualizar
                                 </button>
                             </div>
@@ -681,7 +587,7 @@
                                 <span>Este archivo está comprimido en formato {{ extension|upper }}. Solo se permite descargarlo.</span>
                             </div>
                             <div class="mb-3">
-                                <a href="{{ oficio.archivo_pdf.url }}" 
+                                <a href="{% url 'oficios:adjunto' oficio.pk 'original' oficio.pk %}?descargar=1"
                                    download
                                    class="btn btn-outline-secondary">
                                     <i class="fas fa-download me-2"></i>Descargar
@@ -735,7 +641,7 @@
                                     <td>{{ r.respuesta|default:"-"|truncatechars:60 }}</td>
                                     <td>
                                         {% if r.respuesta_pdf %}
-                                            <a class="btn btn-sm btn-outline-primary" href="{{ r.respuesta_pdf.url }}" target="_blank">
+                                            <a class="btn btn-sm btn-outline-primary" href="{% url 'oficios:adjunto' oficio.pk 'respuesta' r.pk %}" target="_blank">
                                                 <i class="fas fa-file-pdf me-1"></i>Abrir
                                             </a>
                                         {% else %}
@@ -763,7 +669,7 @@
         </div>
     </div>
 
-        {# Modal para asignar (solo cuando estado es cargado) #}
+        {% if 'asignar' in acciones %}
         <div class="modal fade" id="asignarModal" tabindex="-1" aria-labelledby="asignarModalLabel" aria-hidden="true">
             <div class="modal-dialog">
                 <div class="modal-content">
@@ -847,16 +753,10 @@
             </div>
         </div>
 
+        {% endif %}
     <div class="mt-4 d-flex justify-content-end align-items-center flex-wrap gap-2">
         <div class="btn-group" role="group" aria-label="Acciones">
-            {% if user.perfil.id_sector and 'despacho' in user.perfil.id_sector.nombre|lower or user.perfil.id_sector and user.perfil.id_sector.nombre|slugify == 'informatica' %}
-            {% if oficio.estado == 'cargado' %}
-            <a href="{% url 'oficios:update' oficio.pk %}" class="btn btn-warning" title="Editar">
-                <i class="bi bi-pencil-square me-1"></i> Editar
-            </a>
-            {% endif %}
-            {% endif %}
-            {% if user.perfil.id_sector and user.perfil.id_sector.nombre|slugify == 'informatica' %}
+            {% if 'eliminar' in acciones %}
             <a href="{% url 'oficios:delete' oficio.pk %}" class="btn btn-danger" title="Eliminar">
                 <i class="bi bi-trash3 me-1"></i> Eliminar
             </a>

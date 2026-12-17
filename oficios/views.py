@@ -4,16 +4,20 @@ from django.urls import reverse_lazy, reverse
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib import messages
 from django.utils import timezone
-from django.http import JsonResponse, HttpResponseRedirect
+from django.http import JsonResponse, HttpResponseRedirect, FileResponse, Http404
+from django.contrib.admin.models import LogEntry
+from django.contrib.contenttypes.models import ContentType
+from django.views.decorators.cache import never_cache
+from personas.models import Nino
 from django.conf import settings
 from django.core.mail import EmailMessage
 from django.core.validators import validate_email
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction, IntegrityError
 import uuid
 from django.db.models import Q, F
 from django.views.decorators.http import require_http_methods
-import unicodedata
+import logging
 from django.contrib.auth.decorators import login_required
 from django.utils.decorators import method_decorator
 from django.shortcuts import render
@@ -25,14 +29,66 @@ from casos.models import Caso
 from .forms import OficioForm, OficioUpdateForm, OficioMPAForm, OficioJudicialForm, NotaForm
 from .forms_respuesta import RespuestaForm
 from .filters import OficioFilter
-from .permissions import is_coordinacion_opd
+from .permissions import acciones, permisos, SectorRequeridoMixin
+
+logger = logging.getLogger(__name__)
 
 
+def registrar_cambio(oficio, user, detalle, archivo=None):
+    MovimientoOficio.objects.create(
+        oficio=oficio, usuario=user, estado_anterior=oficio.estado, estado_nuevo=oficio.estado,
+        validado_coord=oficio.validado_coord, validado_director=oficio.validado_director,
+        institucion=oficio.institucion, detalle=detalle, archivo_pdf=archivo,
+    )
+
+
+@login_required
+@never_cache
+@require_http_methods(['GET'])
+def adjunto(request, pk, tipo, referencia):
+    """Resolver el archivo por su relación con el oficio, nunca desde una ruta del cliente."""
+    if not permisos(request.user)['lectura']:
+        raise PermissionDenied
+    oficio = get_object_or_404(Oficio, pk=pk)
+    if tipo == 'original' and referencia == oficio.pk:
+        archivo = oficio.archivo_pdf
+    elif tipo == 'movimiento':
+        archivo = get_object_or_404(oficio.movimientos, pk=referencia).archivo_pdf
+    elif tipo == 'respuesta':
+        archivo = get_object_or_404(oficio.respuestas, pk=referencia).respuesta_pdf
+    else:
+        raise Http404
+    if not archivo:
+        raise Http404
+    pdf = archivo.name.lower().endswith('.pdf')
+    descargar = not pdf or request.GET.get('descargar') == '1'
+    try:
+        flujo = archivo.open('rb')
+    except FileNotFoundError:
+        raise Http404 from None
+    try:
+        # Acción 4 distingue una consulta de un alta, modificación o baja.
+        evento = 'Descarga' if descargar else 'Consulta'
+        LogEntry.objects.create(
+            user=request.user, content_type=ContentType.objects.get_for_model(Oficio),
+            object_id=str(pk), object_repr=str(oficio), action_flag=4,
+            change_message=f'{evento} de adjunto {tipo} #{referencia}',
+        )
+        return FileResponse(flujo, as_attachment=descargar,
+                            content_type='application/pdf' if pdf else 'application/octet-stream')
+    except Exception:
+        flujo.close()
+        raise
+
+
+@login_required
 def buscar_ninos(request):
     """
     Vista para buscar niños por nombre, apellido o documento.
     Devuelve resultados en formato JSON para ser usados en autocompletado.
     """
+    if not permisos(request.user)['lectura']:
+        raise PermissionDenied
     query = request.GET.get('q', '').strip()
     
     if not query or len(query) < 2:
@@ -40,18 +96,18 @@ def buscar_ninos(request):
     
     # Buscar por nombre, apellido o documento
     ninos = Nino.objects.filter(
-        Q(nombres__icontains=query) |
-        Q(apellidos__icontains=query) |
-        Q(documento_identidad__icontains=query)
+        Q(nombre__icontains=query) |
+        Q(apellido__icontains=query) |
+        Q(dni__icontains=query)
     ).distinct()[:10]  # Limitar a 10 resultados
     
     # Preparar los datos para la respuesta JSON
     results = [{
-        'id': nino.id,
-        'nombres': nino.nombres,
-        'apellidos': nino.apellidos,
-        'documento_identidad': nino.documento_identidad or '',
-        'fecha_nacimiento': nino.fecha_nacimiento.strftime('%d/%m/%Y') if nino.fecha_nacimiento else ''
+        'id': nino.pk,
+        'nombres': nino.nombre,
+        'apellidos': nino.apellido,
+        'documento_identidad': nino.dni or '',
+        'fecha_nacimiento': nino.fecha_nac.strftime('%d/%m/%Y') if nino.fecha_nac else ''
     } for nino in ninos]
     
     return JsonResponse(results, safe=False)
@@ -59,17 +115,19 @@ def buscar_ninos(request):
 
 @login_required
 def referencias_home(request):
+    if not permisos(request.user)['lectura']:
+        raise PermissionDenied
     context = {
         'juzgados_url': reverse_lazy('oficios:juzgado_list'),
         'instituciones_url': reverse_lazy('oficios:institucion_list'),
         'categorias_url': reverse_lazy('oficios:categoria_list'),
         'profesionales_url': reverse_lazy('oficios:profesional_list'),
-        'can_manage_referencias': not is_coordinacion_opd(request.user),
+        'can_manage_referencias': permisos(request.user)['gestion'],
     }
     return render(request, 'oficios/referencias_home.html', context)
 
 # Vista de listado de oficios
-class OficioListView(LoginRequiredMixin, ListView):
+class OficioListView(SectorRequeridoMixin, ListView):
     model = Oficio
     template_name = 'oficios/oficio_list.html'
     context_object_name = 'oficios'
@@ -104,7 +162,7 @@ class OficioListView(LoginRequiredMixin, ListView):
         return context
 
 
-class OficioEstadoListView(LoginRequiredMixin, ListView):
+class OficioEstadoListView(SectorRequeridoMixin, ListView):
     model = Oficio
     template_name = 'oficios/oficio_list.html'
     context_object_name = 'oficios'
@@ -142,11 +200,7 @@ class DocumentoTipoSelectView(LoginRequiredMixin, View):
     template_name = 'oficios/documento_tipo_select.html'
 
     def dispatch(self, request, *args, **kwargs):
-        perfil = getattr(request.user, 'perfil', None)
-        raw_nombre = getattr(getattr(perfil, 'id_sector', None), 'nombre', '') or ''
-        norm = unicodedata.normalize('NFKD', raw_nombre)
-        sector_nombre = ''.join(c for c in norm if not unicodedata.combining(c)).lower()
-        if 'coordinacion opd' in sector_nombre:
+        if request.user.is_authenticated and not permisos(request.user)['gestion']:
             messages.error(request, 'No tiene permisos para crear documentos.')
             return redirect('oficios:list')
         return super().dispatch(request, *args, **kwargs)
@@ -221,11 +275,7 @@ class OficioCreateView(LoginRequiredMixin, CreateView):
     }
     
     def dispatch(self, request, *args, **kwargs):
-        perfil = getattr(request.user, 'perfil', None)
-        raw_nombre = getattr(getattr(perfil, 'id_sector', None), 'nombre', '') or ''
-        norm = unicodedata.normalize('NFKD', raw_nombre)
-        sector_nombre = ''.join(c for c in norm if not unicodedata.combining(c)).lower()
-        if 'coordinacion opd' in sector_nombre:
+        if request.user.is_authenticated and not permisos(request.user)['gestion']:
             messages.error(request, 'No tiene permisos para crear oficios.')
             return redirect('oficios:list')
         if self.get_tipo_documento() not in self.tipo_config:
@@ -297,7 +347,7 @@ class OficioCreateView(LoginRequiredMixin, CreateView):
                 estado_nuevo='cargado',
                 validado_coord=obj.validado_coord,
                 validado_director=obj.validado_director,
-                detalle=self.get_model_config()['detalle'],
+                detalle=self.get_model_config()['detalle'] + (f' · Caso {obj.caso.codigo}' if obj.caso_id else ''),
                 institucion=institucion,
             )
             creados.append(obj)
@@ -317,7 +367,7 @@ class OficioCreateView(LoginRequiredMixin, CreateView):
             if caso:
                 return HttpResponseRedirect(reverse('casos:detail', kwargs={'pk': caso.pk}))
             return HttpResponseRedirect(reverse('oficios:list'))
-class OficioDetailView(LoginRequiredMixin, DetailView):
+class OficioDetailView(SectorRequeridoMixin, DetailView):
     model = Oficio
     template_name = 'oficios/oficio_detail.html'
     context_object_name = 'oficio'
@@ -337,40 +387,39 @@ class OficioDetailView(LoginRequiredMixin, DetailView):
             # Casos para asignar desde modal (últimos 50)
             'casos_opciones': Caso.objects.all().order_by('-creado')[:50],
         })
-        context['puede_enviar_revision'] = _puede_enviar_revision(self.request.user, self.object)
-        context['es_coordinacion_opd'] = is_coordinacion_opd(self.request.user)
+        context['acciones'] = acciones(self.request.user, self.object)
         context['correccion_en_curso'] = self.object.revision_pendiente or self.object.estado == 'en_revision'
         context['ultima_revision'] = self.object.movimientos.filter(estado_nuevo='en_revision').first()
         return context
 
 
 class OficioAsignarCasoView(LoginRequiredMixin, View):
-    def post(self, request, *args, **kwargs):
-        oficio = get_object_or_404(Oficio, pk=kwargs['pk'])
-        caso_id = request.POST.get('caso_id')
-        try:
-            caso = get_object_or_404(Caso, pk=caso_id)
+    desvincular = False
+
+    @transaction.atomic
+    def post(self, request, pk):
+        oficio = get_object_or_404(Oficio.objects.select_for_update(), pk=pk)
+        if 'vincular' not in acciones(request.user, oficio):
+            messages.error(request, 'No puede modificar el vínculo en este estado.')
+            return redirect('oficios:detail', pk=pk)
+        caso = None
+        if not self.desvincular:
+            valor = request.POST.get('caso_id', '')
+            if not valor.isdecimal() or len(valor) > 18:
+                messages.error(request, 'Seleccione un caso válido.')
+                return redirect('oficios:detail', pk=pk)
+            caso = get_object_or_404(Caso, pk=valor)
+        anterior = oficio.caso
+        if caso != anterior:
             oficio.caso = caso
             oficio.save(update_fields=['caso'])
-            messages.success(request, 'El caso fue asignado al oficio correctamente.')
-        except Exception:
-            messages.error(request, 'No se pudo asignar el caso seleccionado.')
-        return redirect('oficios:detail', pk=oficio.pk)
+            registrar_cambio(oficio, request.user, f'Caso: {anterior or "sin caso"} → {caso or "sin caso"}')
+            messages.success(request, 'Vínculo actualizado.')
+        return redirect('oficios:detail', pk=pk)
 
 
-class OficioDesvincularCasoView(LoginRequiredMixin, View):
-    def post(self, request, *args, **kwargs):
-        oficio = get_object_or_404(Oficio, pk=kwargs['pk'])
-        try:
-            if oficio.caso_id:
-                oficio.caso = None
-                oficio.save(update_fields=['caso'])
-                messages.success(request, 'El oficio fue desvinculado del caso correctamente.')
-            else:
-                messages.info(request, 'El oficio no tiene un caso asignado actualmente.')
-        except Exception:
-            messages.error(request, 'No se pudo desvincular el caso del oficio.')
-        return redirect('oficios:detail', pk=oficio.pk)
+class OficioDesvincularCasoView(OficioAsignarCasoView):
+    desvincular = True
 
 
 class OficioUpdateView(LoginRequiredMixin, UpdateView):
@@ -386,8 +435,8 @@ class OficioUpdateView(LoginRequiredMixin, UpdateView):
     def dispatch(self, request, *args, **kwargs):
         if request.user.is_authenticated:
             oficio = self.get_object()
-            if oficio.estado != 'cargado':
-                messages.error(request, 'Solo se pueden editar oficios en estado Cargado.')
+            if 'editar' not in acciones(request.user, oficio):
+                messages.error(request, 'No puede editar este oficio en su estado actual.')
                 return redirect('oficios:detail', pk=oficio.pk)
         return super().dispatch(request, *args, **kwargs)
 
@@ -400,7 +449,18 @@ class OficioUpdateView(LoginRequiredMixin, UpdateView):
     def form_valid(self, form):
         try:
             with transaction.atomic():
+                anterior = Oficio.objects.get(pk=form.instance.pk)
                 self.object = form.save()
+                if form.changed_data:
+                    cambios = [str(form.fields[k].label or k) for k in form.changed_data]
+                    detalle = 'Edición: ' + ', '.join(cambios)
+                    archivo = None
+                    if anterior.institucion_id != self.object.institucion_id:
+                        detalle += f'. Institución: {anterior.institucion} → {self.object.institucion}'
+                    if anterior.archivo_pdf and anterior.archivo_pdf != self.object.archivo_pdf:
+                        archivo = anterior.archivo_pdf.name
+                        detalle = 'Adjunto anterior conservado. ' + detalle
+                    registrar_cambio(self.object, self.request.user, detalle, archivo)
         except ValidationError as exc:
             form.add_error(None, '; '.join(exc.messages))
             return self.form_invalid(form)
@@ -452,37 +512,26 @@ class OficioEnviarView(LoginRequiredMixin, View):
         asunto_email = (request.POST.get('asunto_email') or '').strip()
         cuerpo_email = request.POST.get('cuerpo_email', f'Se adjunta una copia del oficio {oficio.codigo}.').strip()
 
-        if nuevo_estado == 'en_revision':
-            messages.error(request, 'Utilice Enviar a revisión e indique las correcciones.')
+        marcado = str(incompetencia).lower() in ('1', 'true', 'on', 'yes', 'si')
+        if marcado and nuevo_estado == 'asignado':
+            nuevo_estado = 'incompetencia'
+        accion = {'asignado': 'asignar', 'incompetencia': 'incompetencia', 'enviado': 'enviar'}.get(nuevo_estado)
+        if accion not in acciones(request.user, oficio) or (marcado and accion != 'incompetencia'):
+            messages.error(request, 'El sector o el estado actual no permiten este movimiento.')
             return redirect('oficios:detail', pk=oficio.pk)
-        if oficio.revision_pendiente or oficio.estado == 'en_revision':
-            if (not is_coordinacion_opd(request.user) or nuevo_estado != 'asignado'
-                    or oficio.estado not in ('en_revision', 'devuelto', 'derivado')
-                    or str(incompetencia).lower() in ('1', 'true', 'on', 'yes', 'si')):
-                messages.error(request, 'Solo Coordinación OPD puede reasignar el oficio para su corrección.')
-                return redirect('oficios:detail', pk=oficio.pk)
-            if not detalle:
-                revision = oficio.movimientos.filter(estado_nuevo='en_revision').first()
-                detalle = revision.detalle if revision else 'Corregir informe'
-        if nuevo_estado == 'enviado' and not (oficio.estado == 'respondido' and oficio.validado_coord and oficio.validado_director):
-            messages.error(request, 'El oficio debe contar con ambos vistos buenos antes de enviarse.')
+        if accion == 'enviar' and oficio.institucion_id and institucion_id not in (
+                None, '', str(oficio.institucion_id)):
+            messages.error(request, 'No se puede cambiar la institución al enviar.')
             return redirect('oficios:detail', pk=oficio.pk)
-        
-        # Validar que el nuevo estado sea vÃƒÂ¡lido
-        if nuevo_estado not in dict(oficio.ESTADO_CHOICES):
-            messages.error(request, 'El estado seleccionado no es valido.')
+        if archivo_pdf and (not archivo_pdf.name.lower().endswith('.pdf') or archivo_pdf.size > 10 * 1024 * 1024):
+            messages.error(request, 'Adjunte un PDF de hasta 10 MB.')
             return redirect('oficios:detail', pk=oficio.pk)
-            
-        # Validar que el estado sea diferente al actual
-        if nuevo_estado == oficio.estado:
-            messages.warning(request, 'El oficio ya se encuentra en el estado seleccionado.')
-            return redirect('oficios:detail', pk=oficio.pk)
+        if (oficio.revision_pendiente or oficio.estado == 'en_revision') and not detalle:
+            revision = oficio.movimientos.filter(estado_nuevo='en_revision').first()
+            detalle = revision.detalle if revision else 'Corregir informe'
 
         try:
-            # Resolver institucion por incompetencia (si aplica)
-            es_incompetencia = incompetencia is not None and str(incompetencia).lower() in ('1', 'true', 'on', 'yes', 'si')
-            if es_incompetencia:
-                nuevo_estado = 'incompetencia'
+            if nuevo_estado == 'incompetencia':
                 detalle = 'EL OFICIO SE MARCO COMO INCOMPETENCIA'
                 try:
                     institucion = Institucion.objects.get(nombre__iexact='O.P.D.N.N.A. SEDE')
@@ -522,23 +571,11 @@ class OficioEnviarView(LoginRequiredMixin, View):
                     messages.error(request, error)
                     return redirect('oficios:detail', pk=oficio.pk)
             
-            # Definir detalle por defecto si viene vacÃ­o
-            if not detalle:
-                if nuevo_estado == 'asignado':
-                    detalle_final = 'Se asignó a institucion'
-                elif nuevo_estado == 'incompetencia':
-                    detalle_final = 'El oficio se marco como incompetencia'
-                elif nuevo_estado == 'enviado':
-                    detalle_final = 'Oficio enviado a agente'
-                else:
-                    detalle_final = (
-                        f"Cambio de estado de {oficio.get_estado_display()} a "
-                        f"{dict(oficio.ESTADO_CHOICES).get(nuevo_estado, nuevo_estado)} "
-                        f"por {request.user.get_full_name() or request.user.username}"
-                    )
-            else:
-                detalle_final = detalle
-            detalle_final = (detalle_final or '').upper()
+            detalle_final = detalle or {
+                'asignado': 'Se asignó a institución',
+                'incompetencia': 'El oficio se marcó como incompetencia',
+                'enviado': 'Oficio enviado a agente',
+            }[nuevo_estado]
 
             # Crear registro del movimiento (guardar PDF si se adjunta)
             MovimientoOficio.objects.create(
@@ -553,14 +590,14 @@ class OficioEnviarView(LoginRequiredMixin, View):
                 archivo_pdf=archivo_pdf if archivo_pdf else None,
             )
             
-            # Actualizar estado del oficio (sin tocar el PDF del oficio)
             # Actualizar estado del oficio (y fecha de envío si corresponde)
             oficio.estado = nuevo_estado
             oficio.institucion = institucion
             update_fields = ['estado', 'institucion']
-            if incompetencia is not None:
-                oficio.incompetencia = str(incompetencia).lower() in ('1', 'true', 'on', 'yes', 'si')
-                update_fields.append('incompetencia')
+            if accion != 'enviar':
+                oficio.incompetencia = accion == 'incompetencia'
+                oficio.validado_coord = oficio.validado_director = False
+                update_fields.extend(['incompetencia', 'validado_coord', 'validado_director'])
             if nuevo_estado == 'enviado' and not getattr(oficio, 'fecha_envio', None):
                 oficio.fecha_envio = timezone.now()
                 update_fields.append('fecha_envio')
@@ -578,9 +615,10 @@ class OficioEnviarView(LoginRequiredMixin, View):
 
         except Institucion.DoesNotExist:
             messages.error(request, 'La institucion seleccionada no es valida.')
-        except Exception as e:
+        except Exception:
             transaction.set_rollback(True)
-            messages.error(request, f'Ocurrio Â³ un error al procesar el movimiento: {str(e)}')
+            logger.exception('No se pudo registrar el movimiento del oficio %s', oficio.pk)
+            messages.error(request, 'No se guardó el movimiento. Revise los datos e intente nuevamente.')
         
         return redirect('oficios:detail', pk=oficio.pk)
 
@@ -589,7 +627,7 @@ class OficioEnviarRevisionView(LoginRequiredMixin, View):
     @transaction.atomic
     def post(self, request, *args, **kwargs):
         oficio = get_object_or_404(Oficio.objects.select_for_update(), pk=kwargs['pk'])
-        if not _puede_enviar_revision(request.user, oficio):
+        if 'revisar' not in acciones(request.user, oficio):
             messages.error(request, 'No tiene permisos para enviar este oficio a revisión en su estado actual.')
             return redirect('oficios:detail', pk=oficio.pk)
         detalle = (request.POST.get('detalle') or '').strip()
@@ -611,102 +649,54 @@ class OficioEnviarRevisionView(LoginRequiredMixin, View):
 
 
 class OficioValidarCoordView(LoginRequiredMixin, View):
+    accion = 'validar_coord'
+    campo = 'validado_coord'
+    nombre = 'coordinación'
+
     @transaction.atomic
-    def post(self, request, *args, **kwargs):
-        oficio = get_object_or_404(Oficio.objects.select_for_update(), pk=kwargs.get('pk'))
-        if not _is_coordinador(request.user):
-            messages.error(request, 'No tiene permisos para validar este oficio.')
-            return redirect('oficios:detail', pk=oficio.pk)
-        if oficio.estado != 'respondido':
-            messages.error(request, 'Solo se puede validar un oficio en estado Respondido.')
-            return redirect('oficios:detail', pk=oficio.pk)
-        oficio.validado_coord = not oficio.validado_coord
+    def post(self, request, pk):
+        oficio = get_object_or_404(Oficio.objects.select_for_update(), pk=pk)
+        if self.accion not in acciones(request.user, oficio):
+            messages.error(request, 'No puede validar este oficio en su estado actual.')
+            return redirect('oficios:detail', pk=pk)
+        actual = getattr(oficio, self.campo)
+        operacion = 'revocar' if actual else 'validar'
+        if request.POST.get('accion', 'validar') != operacion:
+            messages.warning(request, 'La validación ya cambió. Revise el estado actualizado.')
+            return redirect('oficios:detail', pk=pk)
+        setattr(oficio, self.campo, not actual)
         if not oficio.validado_coord:
             oficio.validado_director = False
         oficio.save(update_fields=['validado_coord', 'validado_director'])
-        try:
-            detalle_input = (request.POST.get('detalle') or '').strip()
-            if oficio.validado_coord:
-                default_detalle = 'VALIDACION COORDINACION: OK'
-                prefix = '✓'
-            else:
-                default_detalle = 'VALIDACION COORDINACION: REVOCADA'
-                prefix = ''
-            detalle_body = detalle_input if detalle_input else default_detalle
-            detalle = (f'{prefix} {detalle_body}'.strip() if prefix else detalle_body)
-            detalle = (detalle or '').upper()
-            MovimientoOficio.objects.create(
-                oficio=oficio,
-                usuario=request.user,
-                estado_anterior=oficio.estado,
-                estado_nuevo=oficio.estado,
-                institucion=oficio.institucion,
-                validado_coord=oficio.validado_coord,
-                validado_director=oficio.validado_director,
-                detalle=detalle,
-            )
-        except Exception:
-            pass
-        messages.success(request, 'Validación de coordinación actualizada.')
-        return redirect('oficios:detail', pk=oficio.pk)
+        resultado = 'revocada' if actual else 'aprobada'
+        detalle = request.POST.get('detalle', '').strip()
+        etiqueta = 'COORDINACION' if self.campo == 'validado_coord' else 'DIRECCION'
+        marca = 'REVOCADA' if actual else 'OK'
+        registrar_cambio(oficio, request.user, f'VALIDACION {etiqueta}: {marca} {detalle}'.strip())
+        messages.success(request, f'Validación de {self.nombre} {resultado}.')
+        return redirect('oficios:detail', pk=pk)
 
 
-class OficioValidarDirectorView(LoginRequiredMixin, View):
-    @transaction.atomic
-    def post(self, request, *args, **kwargs):
-        oficio = get_object_or_404(Oficio.objects.select_for_update(), pk=kwargs.get('pk'))
-        if not _is_director(request.user):
-            messages.error(request, 'No tiene permisos para validar este oficio.')
-            return redirect('oficios:detail', pk=oficio.pk)
-        if oficio.estado != 'respondido':
-            messages.error(request, 'Solo se puede validar un oficio en estado Respondido.')
-            return redirect('oficios:detail', pk=oficio.pk)
-        if not oficio.validado_coord:
-            messages.error(request, 'Primero debe validar coordinación.')
-            return redirect('oficios:detail', pk=oficio.pk)
-        oficio.validado_director = not oficio.validado_director
-        oficio.save(update_fields=['validado_director'])
-        try:
-            detalle_input = (request.POST.get('detalle') or '').strip()
-            if oficio.validado_director:
-                default_detalle = 'VALIDACION DIRECCION: OK'
-                prefix = '✓✓'
-            else:
-                default_detalle = 'VALIDACION DIRECCION: REVOCADA'
-                prefix = ''
-            detalle_body = detalle_input if detalle_input else default_detalle
-            detalle = (f'{prefix} {detalle_body}'.strip() if prefix else detalle_body)
-            detalle = (detalle or '').upper()
-            MovimientoOficio.objects.create(
-                oficio=oficio,
-                usuario=request.user,
-                estado_anterior=oficio.estado,
-                estado_nuevo=oficio.estado,
-                institucion=oficio.institucion,
-                validado_coord=oficio.validado_coord,
-                validado_director=oficio.validado_director,
-                detalle=detalle,
-            )
-        except Exception:
-            pass
-        messages.success(request, 'Validación de dirección actualizada.')
-        return redirect('oficios:detail', pk=oficio.pk)
+class OficioValidarDirectorView(OficioValidarCoordView):
+    accion = 'validar_director'
+    campo = 'validado_director'
+    nombre = 'dirección'
 
 
 class OficioDeleteView(LoginRequiredMixin, DeleteView):
     model = Oficio
     template_name = 'oficios/oficio_confirm_delete.html'
     success_url = reverse_lazy('oficios:list')
+    http_method_names = ['get', 'post', 'head', 'options']
 
+    @transaction.atomic
     def dispatch(self, request, *args, **kwargs):
-        if not _is_admin_like(request.user):
-            messages.error(request, 'No tiene permisos para eliminar oficios.')
-            return redirect('oficios:detail', pk=kwargs.get('pk'))
+        if request.user.is_authenticated:
+            oficio = get_object_or_404(Oficio.objects.select_for_update(), pk=kwargs['pk'])
+            if 'eliminar' not in acciones(request.user, oficio) or oficio.respuestas.exists():
+                messages.error(request, 'Solo Informática puede eliminar una carga sin respuestas.')
+                return redirect('oficios:detail', pk=oficio.pk)
         return super().dispatch(request, *args, **kwargs)
-
-    def delete(self, request, *args, **kwargs):
-        messages.success(self.request, 'El oficio ha sido eliminado correctamente.')
-        return super().delete(request, *args, **kwargs)
 
 
 class RespuestaCreateView(LoginRequiredMixin, CreateView):
@@ -720,14 +710,10 @@ class RespuestaCreateView(LoginRequiredMixin, CreateView):
         return kwargs
 
     def dispatch(self, request, *args, **kwargs):
-        if _is_despacho(request.user):
-            messages.error(request, 'No tiene permisos para responder oficios.')
-            return redirect('oficios:detail', pk=kwargs.get('pk'))
-        # Validar que el oficio exista
-        self.oficio = get_object_or_404(Oficio, pk=kwargs['pk'])
-        if self.oficio.revision_pendiente or self.oficio.estado == 'en_revision':
-            if not is_coordinacion_opd(request.user) or self.oficio.estado != 'asignado':
-                messages.error(request, 'Coordinación OPD debe reasignar el oficio antes de cargar la respuesta corregida.')
+        if request.user.is_authenticated:
+            self.oficio = get_object_or_404(Oficio, pk=kwargs['pk'])
+            if 'responder' not in acciones(request.user, self.oficio):
+                messages.error(request, 'No puede responder este oficio en su estado actual.')
                 return redirect('oficios:detail', pk=self.oficio.pk)
         return super().dispatch(request, *args, **kwargs)
 
@@ -745,9 +731,9 @@ class RespuestaCreateView(LoginRequiredMixin, CreateView):
     @transaction.atomic
     def form_valid(self, form):
         self.oficio = get_object_or_404(Oficio.objects.select_for_update(), pk=self.oficio.pk)
-        if self.oficio.revision_pendiente or self.oficio.estado == 'en_revision':
-            if not is_coordinacion_opd(self.request.user) or self.oficio.estado != 'asignado':
-                return redirect('oficios:detail', pk=self.oficio.pk)
+        if 'responder' not in acciones(self.request.user, self.oficio):
+            messages.error(self.request, 'El oficio cambió mientras completaba la respuesta.')
+            return redirect('oficios:detail', pk=self.oficio.pk)
         obj = form.save(commit=False)
         obj.id_oficio = self.oficio
         obj.id_usuario = self.request.user
@@ -775,56 +761,3 @@ class RespuestaCreateView(LoginRequiredMixin, CreateView):
         )
         messages.success(self.request, 'Respuesta registrada. Estado: ' + self.oficio.get_estado_display())
         return HttpResponseRedirect(reverse('oficios:detail', kwargs={'pk': self.oficio.pk}))
-
-
-def _puede_enviar_revision(user, oficio):
-    return oficio.estado == 'respondido' and (
-        (_is_coordinador(user) and not oficio.validado_coord)
-        or (_is_director(user) and oficio.validado_coord and not oficio.validado_director)
-    )
-
-
-def _is_admin_like(user):
-    try:
-        sector = getattr(getattr(user, 'perfil', None), 'id_sector', None)
-        nombre = getattr(sector, 'nombre', '') or ''
-        nombre = nombre.strip().lower()
-        folded = ''.join(c for c in unicodedata.normalize('NFD', nombre) if unicodedata.category(c) != 'Mn')
-        if folded in ('informatica', 'coordinador'):
-            return True
-        return ('director' in folded) and ('ninez' in folded)
-    except Exception:
-        return False
-
-
-def _is_coordinador(user):
-    try:
-        sector = getattr(getattr(user, 'perfil', None), 'id_sector', None)
-        nombre = getattr(sector, 'nombre', '') or ''
-        nombre = nombre.strip().lower()
-        folded = ''.join(c for c in unicodedata.normalize('NFD', nombre) if unicodedata.category(c) != 'Mn')
-        return folded == 'coordinador'
-    except Exception:
-        return False
-
-
-def _is_director(user):
-    try:
-        sector = getattr(getattr(user, 'perfil', None), 'id_sector', None)
-        nombre = getattr(sector, 'nombre', '') or ''
-        nombre = nombre.strip().lower()
-        folded = ''.join(c for c in unicodedata.normalize('NFD', nombre) if unicodedata.category(c) != 'Mn')
-        return ('director' in folded) and ('ninez' in folded)
-    except Exception:
-        return False
-
-
-def _is_despacho(user):
-    try:
-        sector = getattr(getattr(user, 'perfil', None), 'id_sector', None)
-        nombre = (getattr(sector, 'nombre', '') or '').strip()
-        name_lower = nombre.lower()
-        folded = ''.join(c for c in unicodedata.normalize('NFD', name_lower) if unicodedata.category(c) != 'Mn')
-        return ('despacho' in name_lower) and ('ninez' in folded)
-    except Exception:
-        return False

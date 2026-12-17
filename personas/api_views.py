@@ -1,10 +1,19 @@
 from django.views import View
+from oficios.permissions import permisos
 from django.http import JsonResponse
 from django.db.models import Q
 from .models import Nino, Parte
 from .forms import NinoForm, ParteForm
 
-class NinoAPIView(View):
+class PersonasAPIView(View):
+    def dispatch(self, request, *args, **kwargs):
+        permiso = 'lectura' if request.method in ('GET', 'HEAD') else 'gestion'
+        if not permisos(request.user)[permiso]:
+            return JsonResponse({'error': 'Acceso no permitido.'}, status=403)
+        return super().dispatch(request, *args, **kwargs)
+
+
+class NinoAPIView(PersonasAPIView):
     """API view para obtener la lista de niños con búsqueda"""
     def get(self, request, *args, **kwargs):
         search = request.GET.get('search', '').strip()
@@ -47,7 +56,7 @@ class NinoAPIView(View):
             }
         }, status=201)
 
-class ParteAPIView(View):
+class ParteAPIView(PersonasAPIView):
     """API view para obtener la lista de partes con búsqueda"""
     def get(self, request, *args, **kwargs):
         search = request.GET.get('search', '').strip()

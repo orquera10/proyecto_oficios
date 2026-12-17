@@ -13,15 +13,15 @@
                     
                     <div class="alert alert-warning mt-4">
                         <strong>Oficio #{{ object.id }}</strong><br>
-                        <strong>Tipo:</strong> {{ object.get_tipo_display }}<br>
-                        <strong>Expediente:</strong> {{ object.expte|default:"-" }}<br>
+                        <strong>Tipo:</strong> {{ object.get_tipo_documento_display }}<br>
+                        <strong>Expediente:</strong> {{ object.expediente|default:"-" }}<br>
                         <strong>Institución:</strong> {{ object.institucion.nombre }}<br>
                         <strong>Fecha de emisión:</strong> {{ object.fecha_emision|date:"d/m/Y H:i" }}
                     </div>
 
                     <p class="text-danger">
                         <i class="fas fa-exclamation-triangle me-2"></i>
-                        Esta acción no se puede deshacer. Se eliminarán todos los datos asociados.
+                        Se quitará la carga y sus movimientos. El historial de cambios y los archivos se conservarán.
                     </p>
 
                     <form method="post" class="mt-4">

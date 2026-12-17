@@ -14,12 +14,13 @@ Este manual describe en detalle las funciones del sistema para registrar oficios
 
 Los permisos se aplican segun el sector del usuario y su perfil:
 
-- Coordinacion OPD: no puede crear casos ni oficios.
-- Despacho Ninez: solo puede enviar oficios cuando estan respondidos y tienen doble validacion (coordinacion + director).
-- Coordinador: valida respuestas de oficios respondidos (primer check).
-- Director Ninez: valida respuestas ya validadas por coordinacion (segundo check).
-- Informatica: unico sector habilitado para eliminar oficios.
-- Profesionales: usuarios marcados como profesionales se gestionan desde el modulo de catalogos.
+- Despacho Niñez, Coordinador, Director Niñez e Informática pueden crear oficios y gestionar casos y personas.
+- Despacho e Informática pueden editar una carga y vincular o desvincular casos antes del envío, fuera del circuito de corrección.
+- Coordinación OPD puede editar instituciones, asignar oficios y responderlos. Solo este sector puede reasignar y responder durante una corrección.
+- Coordinador da la primera aprobación. Director Niñez da la segunda. Si se revoca la primera, también se anula la segunda.
+- Despacho e Informática pueden enviar oficios con ambas aprobaciones. Coordinación OPD también puede enviar los marcados por incompetencia con ambas aprobaciones.
+- Informática puede asignar y responder fuera de una corrección. Es el único sector que puede eliminar una carga sin respuestas o dar de baja a un profesional sin respuestas asociadas.
+- Los profesionales figuran en el catálogo y no inician sesión. Los usuarios sin sector reconocido no pueden abrir casos, oficios, personas ni adjuntos.
 
 Si una accion no esta permitida, el sistema muestra un mensaje de error y evita el cambio.
 
@@ -31,7 +32,7 @@ El menu principal incluye:
 - Oficios: listado general y por estado.
 - Personas: ninos y partes.
 - Referencias: catalogos (instituciones, juzgados, categorias, profesionales).
-- Reportes: solo visible para Informatica.
+- Los reportes están disponibles para Informática, Coordinador y Director Niñez.
  - Usuario: perfil, cambio de contrasena y manual.
 - Tema oscuro: disponible desde el menu de usuario.
 
@@ -99,12 +100,12 @@ Funciones principales:
 - Responder oficio: registra respuesta, permite adjuntar PDF de respuesta y define si queda "respondido" o "devuelto".
 - Asignar caso: vincula un oficio a un caso existente.
 - Desvincular caso: remueve la relacion con el caso.
-- Eliminar oficio: solo sector Informatica, elimina el registro y el PDF asociado.
-- Validaciones: el envio puede requerir doble validacion (coordinacion + director) segun el sector.
+- Solo Informática puede eliminar oficios en estado Cargado sin respuestas. Se conservan los archivos y el historial de cambios.
+- Todo envío requiere las dos validaciones. Una vez enviado, el oficio queda cerrado a nuevos movimientos.
 
 Estados habituales del oficio:
 
-- cargado, asignado, respondido, enviado, devuelto.
+- Cargado, asignado, derivado, respondido, enviado, devuelto, en revisión e incompetencia.
 
 Paso a paso: crear un oficio
 
@@ -120,15 +121,15 @@ Paso a paso: asignar un oficio
 1. Abra el detalle del oficio.
 2. Seleccione Asignar.
 3. Elija la institucion y confirme. Se muestra el email registrado de la institucion (solo lectura).
-4. Guarde. El oficio pasa a estado asignado y el sistema intenta enviar el PDF por email automaticamente.
+4. Guarde. El sistema solo intenta enviar el adjunto si se marcó la opción de correo.
 
 Paso a paso: responder un oficio
 
 1. Abra el detalle del oficio asignado.
 2. Seleccione Responder.
-3. Complete el texto de respuesta (se precarga por defecto).
-4. Opcional: marque Devolver si corresponde.
-5. Guarde. El oficio pasa a respondido o devuelto.
+3. Escriba las observaciones o adjunte un informe PDF.
+4. Si corresponde, elija Devolver o Derivación.
+5. Guarde. El oficio queda respondido, devuelto o derivado.
 
 Paso a paso: enviar un oficio
 
@@ -139,7 +140,7 @@ Paso a paso: enviar un oficio
 
 Validacion previa al envio:
 
-- En sectores con validacion, el oficio debe estar respondido y tener los dos checks (coordinacion y director).
+- El oficio debe estar respondido y tener ambas aprobaciones. Antes de aprobar, cada revisor puede solicitar una corrección con el motivo. Coordinación OPD deberá reasignar y registrar la nueva respuesta.
 
 Paso a paso: vincular/desvincular caso
 
@@ -156,7 +157,7 @@ Desde el modulo de Oficios se administran catalogos:
 - Categorias de juzgados
 - Profesionales
 
-En cada uno puede listar, crear, editar y eliminar registros.
+Las acciones disponibles dependen del sector del usuario.
 
 Novedades en catalogos:
 
@@ -180,11 +181,11 @@ El panel de reportes muestra indicadores y resumenes:
 
 Puede filtrar por rango de fechas para acotar la informacion.
 
-## 10. Archivos PDF
+## 10. Adjuntos e historial
 
-- Se aceptan solo archivos PDF.
-- Tamano maximo: 10 MB.
-- Los archivos pueden adjuntarse en oficios, movimientos y respuestas.
+- El oficio admite PDF, ZIP o RAR. Las respuestas y los movimientos admiten PDF. El límite es de 10 MB por archivo.
+- Al reemplazar un archivo, la versión anterior queda disponible en el movimiento de edición. Los vínculos de casos y las validaciones también quedan registrados con el usuario responsable.
+- Abra los documentos desde el detalle del oficio con una sesión activa. El sistema registra el acceso al archivo y las solicitudes de descarga.
 
 ## 11. Errores frecuentes y soluciones
 

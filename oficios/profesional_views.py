@@ -1,19 +1,20 @@
 from django.contrib.auth import get_user_model
-from django.contrib.auth.mixins import LoginRequiredMixin
 from django.views.generic import ListView, CreateView, DetailView, UpdateView, DeleteView
 from django.urls import reverse_lazy
 from django.contrib import messages
 from django.shortcuts import redirect
 from django.db.models import Q
 
-from core.models import UsuarioPerfil
+from .permissions import SectorRequeridoMixin
+from .models import Respuesta
+from django.db import transaction
 from .forms_profesional import ProfesionalForm
 
 
 User = get_user_model()
 
 
-class ProfesionalListView(LoginRequiredMixin, ListView):
+class ProfesionalListView(SectorRequeridoMixin, ListView):
     model = User
     template_name = 'oficios/profesional_list.html'
     context_object_name = 'profesionales'
@@ -38,7 +39,8 @@ class ProfesionalListView(LoginRequiredMixin, ListView):
         return qs
 
 
-class ProfesionalCreateView(LoginRequiredMixin, CreateView):
+class ProfesionalCreateView(SectorRequeridoMixin, CreateView):
+    permiso = 'gestion'
     model = User
     form_class = ProfesionalForm
     template_name = 'oficios/profesional_form.html'
@@ -49,7 +51,8 @@ class ProfesionalCreateView(LoginRequiredMixin, CreateView):
         return super().form_valid(form)
 
 
-class ProfesionalUpdateView(LoginRequiredMixin, UpdateView):
+class ProfesionalUpdateView(SectorRequeridoMixin, UpdateView):
+    permiso = 'gestion'
     model = User
     form_class = ProfesionalForm
     template_name = 'oficios/profesional_form.html'
@@ -63,7 +66,7 @@ class ProfesionalUpdateView(LoginRequiredMixin, UpdateView):
         return super().form_valid(form)
 
 
-class ProfesionalDetailView(LoginRequiredMixin, DetailView):
+class ProfesionalDetailView(SectorRequeridoMixin, DetailView):
     model = User
     template_name = 'oficios/profesional_detail.html'
     context_object_name = 'profesional'
@@ -72,7 +75,8 @@ class ProfesionalDetailView(LoginRequiredMixin, DetailView):
         return User.objects.filter(perfil__es_profesional=True).select_related('perfil', 'perfil__id_institucion').prefetch_related('perfil__instituciones')
 
 
-class ProfesionalDeleteView(LoginRequiredMixin, DeleteView):
+class ProfesionalDeleteView(SectorRequeridoMixin, DeleteView):
+    permiso = 'eliminar'
     model = User
     template_name = 'oficios/profesional_confirm_delete.html'
     success_url = reverse_lazy('oficios:profesional_list')
@@ -80,14 +84,12 @@ class ProfesionalDeleteView(LoginRequiredMixin, DeleteView):
     def get_queryset(self):
         return User.objects.filter(perfil__es_profesional=True)
 
+    http_method_names = ['get', 'post', 'head', 'options']
+
+    @transaction.atomic
     def post(self, request, *args, **kwargs):
         self.object = self.get_object()
-        # Evitar eliminar si tiene respuestas asociadas como profesional
-        try:
-            from .models import Respuesta
-            total = Respuesta.objects.filter(id_profesional=self.object).count()
-        except Exception:
-            total = 0
+        total = Respuesta.objects.filter(id_profesional=self.object).count()
         if total > 0:
             messages.error(request, f'No se puede eliminar porque tiene {total} respuesta(s) asociada(s).')
             return redirect('oficios:profesional_detail', pk=self.object.pk)

@@ -8,7 +8,7 @@ from django.shortcuts import redirect
 
 from .models import Institucion
 from .forms_institucion import InstitucionForm
-from .permissions import CoordinacionOPDWriteBlockMixin, CoordinacionOPDContextMixin
+from .permissions import SECTORES, sector, CoordinacionOPDWriteBlockMixin, CoordinacionOPDContextMixin
 
 
 class InstitucionListView(CoordinacionOPDContextMixin, LoginRequiredMixin, ListView):
@@ -43,6 +43,11 @@ class InstitucionCreateView(CoordinacionOPDWriteBlockMixin, LoginRequiredMixin, 
 
 
 class InstitucionUpdateView(LoginRequiredMixin, UpdateView):
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and sector(request.user) not in SECTORES:
+            return self.handle_no_permission()
+        return super().dispatch(request, *args, **kwargs)
+
     model = Institucion
     form_class = InstitucionForm
     template_name = 'oficios/institucion_form.html'

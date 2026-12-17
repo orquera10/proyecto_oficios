@@ -1,4 +1,3 @@
-import unicodedata
 from pathlib import Path
 
 from django.conf import settings
@@ -10,6 +9,7 @@ from django.utils.text import slugify
 
 from .models import UsuarioPerfil
 from oficios.models import Oficio
+from oficios.permissions import sector, OPD, DESPACHO, DIRECTOR, COORD
 
 
 @login_required
@@ -28,21 +28,11 @@ def perfil(request):
 
 @login_required
 def home(request):
-    def _sector_nombre(user):
-        try:
-            sector = getattr(getattr(user, 'perfil', None), 'id_sector', None)
-            raw_nombre = getattr(sector, 'nombre', '') or ''
-            norm = unicodedata.normalize('NFKD', raw_nombre)
-            return ''.join(c for c in norm if not unicodedata.combining(c)).lower()
-        except Exception:
-            return ''
-
-    sector_nombre = _sector_nombre(request.user)
-    is_coordinacion_opd = 'coordinacion opd' in sector_nombre
-    # Sea flexible con acentos/variantes: basta con que contenga despacho + ninez
-    is_despacho_ninez = 'despacho' in sector_nombre and 'ninez' in sector_nombre
-    is_director_ninez = 'director' in sector_nombre and 'ninez' in sector_nombre
-    is_coordinador = 'coordinador' in sector_nombre
+    rol = sector(request.user)
+    is_coordinacion_opd = rol == OPD
+    is_despacho_ninez = rol == DESPACHO
+    is_director_ninez = rol == DIRECTOR
+    is_coordinador = rol == COORD
     ultimos_cargados = []
     ultimos_asignados = []
     ultimos_devueltos = []

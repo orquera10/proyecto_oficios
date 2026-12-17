@@ -88,10 +88,18 @@ class RespuestaForm(forms.ModelForm):
             else:
                 field.widget.attrs['class'] = (existing + ' form-control').strip()
 
+    def clean_respuesta_pdf(self):
+        archivo = self.cleaned_data.get('respuesta_pdf')
+        if archivo and archivo.size > 10 * 1024 * 1024:
+            raise forms.ValidationError('El PDF supera los 10 MB.')
+        return archivo
+
     def clean(self):
         cleaned = super().clean()
         devolver = cleaned.get('devolver')
         derivar = cleaned.get('derivar')
+        if not (cleaned.get('respuesta') or cleaned.get('respuesta_pdf')):
+            raise forms.ValidationError('Ingrese observaciones o adjunte el informe.')
         if devolver and derivar:
             raise forms.ValidationError('Selecciona solo una opción: Devolver o Derivación.')
         return cleaned

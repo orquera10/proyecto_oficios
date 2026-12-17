@@ -1,4 +1,5 @@
 from django import forms
+from django.db import transaction
 from django.contrib.auth import get_user_model
 from core.models import UsuarioPerfil
 from .models import Institucion
@@ -64,8 +65,8 @@ class ProfesionalForm(forms.ModelForm):
                 self.add_error('password2', 'Las contraseñas no coinciden.')
         return cleaned
 
+    @transaction.atomic
     def save(self, commit=True):
-        is_new = self.instance.pk is None
         user = super().save(commit=False)
         if user.first_name:
             user.first_name = user.first_name.upper()

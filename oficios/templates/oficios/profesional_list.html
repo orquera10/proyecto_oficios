@@ -4,9 +4,9 @@
 <div class="container mt-4">
   <div class="d-flex justify-content-between align-items-center mb-3">
     <h2>Profesionales</h2>
-    <a class="btn btn-primary" href="{% url 'oficios:profesional_create' %}">
+    {% if permisos.gestion %}<a class="btn btn-primary" href="{% url 'oficios:profesional_create' %}">
       <i class="fas fa-plus-circle me-1"></i> Nuevo
-    </a>
+    </a>{% endif %}
   </div>
 
   <form class="row mb-3" method="get">
@@ -84,8 +84,8 @@
               <td class="text-end table-actions">
                 <div class="btn-group" role="group" aria-label="Acciones">
                   <a href="{% url 'oficios:profesional_detail' u.pk %}" class="btn btn-sm btn-info" title="Ver"><i class="bi bi-eye-fill"></i></a>
-                  <a href="{% url 'oficios:profesional_update' u.pk %}" class="btn btn-sm btn-warning" title="Editar"><i class="bi bi-pencil-square"></i></a>
-                  <a href="{% url 'oficios:profesional_delete' u.pk %}" class="btn btn-sm btn-danger" title="Eliminar"><i class="bi bi-trash3"></i></a>
+                  {% if permisos.gestion %}<a href="{% url 'oficios:profesional_update' u.pk %}" class="btn btn-sm btn-warning" title="Editar"><i class="bi bi-pencil-square"></i></a>{% endif %}
+                  {% if permisos.eliminar %}<a href="{% url 'oficios:profesional_delete' u.pk %}" class="btn btn-sm btn-danger" title="Eliminar"><i class="bi bi-trash3"></i></a>{% endif %}
                 </div>
               </td>
             </tr>

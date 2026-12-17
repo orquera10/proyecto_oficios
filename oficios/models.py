@@ -515,19 +515,8 @@ class Oficio(models.Model):
         if not self.usuario_id and hasattr(self, '_current_user'):
             self.usuario = self._current_user
         
-        # Si el oficio ya existe y tiene un archivo PDF, verificar si se está actualizando
-        if self.id and self.archivo_pdf:
-            try:
-                # Obtener el oficio actual de la base de datos
-                old_instance = Oficio.objects.get(pk=self.id)
-                # Si el archivo ha cambiado, eliminar el archivo anterior
-                if old_instance.archivo_pdf and old_instance.archivo_pdf != self.archivo_pdf:
-                    # Eliminar el archivo anterior del sistema de archivos
-                    if os.path.isfile(old_instance.archivo_pdf.path):
-                        os.remove(old_instance.archivo_pdf.path)
-            except Oficio.DoesNotExist:
-                pass  # Es un nuevo oficio, no hay archivo anterior que eliminar
-        
+        # Los archivos tienen rutas únicas. Conservar las versiones referenciadas
+        # por el historial incluso si el guardado falla o se revierte.
         super().save(*args, **kwargs)
 
         Caso.recalcular_estados(caso_anterior, self.caso_id)
@@ -565,17 +554,6 @@ class Oficio(models.Model):
         return f"Oficio {referencia}"
 
     # Nota: Se removió el segundo save duplicado que sobrescribía el cálculo de fecha_vencimiento
-
-    def delete(self, *args, **kwargs):
-        # Eliminar el archivo físico si existe
-        if self.archivo_pdf:
-            if os.path.isfile(self.archivo_pdf.path):
-                os.remove(self.archivo_pdf.path)
-                # Eliminar el directorio si está vacío
-                directory = os.path.dirname(self.archivo_pdf.path)
-                if os.path.exists(directory) and not os.listdir(directory):
-                    os.rmdir(directory)
-        super().delete(*args, **kwargs)
 
 
 @receiver(post_delete, sender=Oficio)
@@ -818,16 +796,3 @@ class Respuesta(models.Model):
         if self.respuesta:
             self.respuesta = self.respuesta.upper()
         super().save(*args, **kwargs)
-
-    def delete(self, *args, **kwargs):
-        # Eliminar el archivo fÃ­sico si existe
-        if self.respuesta_pdf and hasattr(self.respuesta_pdf, 'path'):
-            try:
-                if os.path.isfile(self.respuesta_pdf.path):
-                    os.remove(self.respuesta_pdf.path)
-                    directory = os.path.dirname(self.respuesta_pdf.path)
-                    if os.path.exists(directory) and not os.listdir(directory):
-                        os.rmdir(directory)
-            except Exception:
-                pass
-        super().delete(*args, **kwargs)
