@@ -12,7 +12,7 @@ class AccesoProfesionalMiddleware(MiddlewareMixin):
             return
         request.es_profesional = True
         match = request.resolver_match
-        if match.view_name in {'health', 'login', 'logout', 'core:login', 'core:logout'}:
+        if match.view_name in {'core:manual_usuario', 'health', 'login', 'logout', 'core:login', 'core:logout'}:
             return
         if match.view_name == 'core:home':
             return redirect('oficios:bandeja')

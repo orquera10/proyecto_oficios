@@ -16,11 +16,11 @@ Los permisos se aplican segun el sector del usuario y su perfil:
 
 - Despacho Niñez, Coordinador, Director Niñez e Informática pueden crear oficios y gestionar casos y personas.
 - Despacho e Informática pueden editar una carga y vincular o desvincular casos antes del envío, fuera del circuito de corrección.
-- Coordinación OPD puede editar instituciones, asignar oficios y responderlos. Solo este sector puede reasignar y responder durante una corrección.
+- Coordinación OPD puede editar instituciones, asignar oficios y responderlos. Durante una corrección, OPD reasigna el oficio. Puede responder OPD o un profesional habilitado de la institución asignada.
 - Coordinador da la primera aprobación. Director Niñez da la segunda. Si se revoca la primera, también se anula la segunda.
 - Despacho e Informática pueden enviar oficios con ambas aprobaciones. Coordinación OPD también puede enviar los marcados por incompetencia con ambas aprobaciones.
 - Informática puede asignar y responder fuera de una corrección. Es el único sector que puede eliminar una carga sin respuestas o dar de baja a un profesional sin respuestas asociadas.
-- Los profesionales figuran en el catálogo y no inician sesión. Los usuarios sin sector reconocido no pueden abrir casos, oficios, personas ni adjuntos.
+- Los profesionales ingresan con una clave individual y acceden a los pendientes de sus instituciones con internet. Pueden responder, devolver o derivar a OPD. Los usuarios sin sector reconocido no pueden abrir casos, oficios, personas ni adjuntos.
 
 Si una accion no esta permitida, el sistema muestra un mensaje de error y evita el cambio.
 
@@ -97,7 +97,7 @@ Funciones principales:
 - Listar y filtrar: por texto, estado, fechas, institucion, juzgado y nino asociado.
 - Ver detalle: muestra datos generales, movimientos, respuestas y vinculaciones.
 - Cambiar estado / Enviar: genera un movimiento con detalle y PDF opcional.
-- Responder oficio: registra respuesta, permite adjuntar PDF de respuesta y define si queda "respondido" o "devuelto".
+- Responder oficio: registra respuesta, permite adjuntar PDF de respuesta y define si queda respondido, devuelto o derivado.
 - Asignar caso: vincula un oficio a un caso existente.
 - Desvincular caso: remueve la relacion con el caso.
 - Solo Informática puede eliminar oficios en estado Cargado sin respuestas. Se conservan los archivos y el historial de cambios.
@@ -109,7 +109,7 @@ Estados habituales del oficio:
 
 Paso a paso: crear un oficio
 
-1. Ingrese a Oficios -> Nuevo Oficio.
+1. Abra el caso correspondiente y seleccione Nuevo Documento.
 2. Complete los datos principales (nro, denuncia, legajo, caratula).
 3. Defina el plazo: puede ingresarlo en dias u horas (por defecto 5 dias) y el sistema calcula el vencimiento.
 4. Seleccione institucion o instituciones.
@@ -140,7 +140,7 @@ Paso a paso: enviar un oficio
 
 Validacion previa al envio:
 
-- El oficio debe estar respondido y tener ambas aprobaciones. Antes de aprobar, cada revisor puede solicitar una corrección con el motivo. Coordinación OPD deberá reasignar y registrar la nueva respuesta.
+- El oficio debe estar respondido y tener ambas aprobaciones. Antes de aprobar, cada revisor puede solicitar una corrección con el motivo. Coordinación OPD debe reasignar el oficio. La respuesta corregida requiere nuevamente ambas validaciones.
 
 Paso a paso: vincular/desvincular caso
 
@@ -191,7 +191,7 @@ Puede filtrar por rango de fechas para acotar la informacion.
 
 - Permisos insuficientes: verifique su sector o contacte al administrador.
 - No se puede eliminar un caso: el caso tiene oficios asociados.
-- No se puede responder o enviar un oficio: el sector Despacho Ninez no tiene permiso.
+- Despacho puede registrar el envío de un oficio respondido con ambas validaciones. La respuesta la carga OPD, Informática o un profesional habilitado según el estado.
 - Error por tamanos o tipo de archivo: confirme que el PDF sea menor a 10 MB.
 
 ## 12. Buenas practicas

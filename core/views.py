@@ -5,6 +5,7 @@ from django.db.models import Max
 from django.db.models.functions import Coalesce
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
+from django.http import FileResponse, Http404
 from django.utils.html import escape
 from django.utils.safestring import mark_safe
 from django.utils.text import slugify
@@ -200,16 +201,32 @@ def _render_manual_md(text):
     return mark_safe('\n'.join(html_parts)), toc
 
 
+GUIAS = {
+    DESPACHO: 'despacho',
+    OPD: 'opd',
+    COORD: 'coordinadora',
+    DIRECTOR: 'directora',
+}
+
+
 @login_required
 def manual_usuario(request):
-    manual_path = Path(settings.BASE_DIR) / 'docs' / 'usuario' / 'manual.md'
-    manual_text = ''
-    try:
-        manual_text = manual_path.read_text(encoding='utf-8')
-    except Exception:
-        manual_text = 'No se pudo cargar el manual de usuario.'
-    manual_html, manual_toc = _render_manual_md(manual_text)
+    profesional = getattr(request, 'es_profesional', False)
+    propia = 'profesionales' if profesional else GUIAS.get(sector(request.user), 'manual')
+    disponibles = {'profesionales'} if profesional else {'manual', 'profesionales', *GUIAS.values()}
+    guia = request.GET.get('guia', propia)
+    if guia not in disponibles:
+        raise Http404
+    directorio = Path(settings.BASE_DIR) / 'docs' / 'usuario'
+    if request.GET.get('pdf') == '1':
+        nombre = 'manuales-oficios' if guia == 'manual' else guia
+        archivo = directorio / f'{nombre}.pdf'
+        return FileResponse(archivo.open('rb'), as_attachment=True, filename=archivo.name)
+    texto = (directorio / f'{guia}.md').read_text(encoding='utf-8')
+    manual_html, manual_toc = _render_manual_md(texto)
     return render(request, 'core/manual_usuario.html', {
         'manual_html': manual_html,
         'manual_toc': manual_toc,
+        'guia': guia,
+        'hide_navbar': profesional,
     })

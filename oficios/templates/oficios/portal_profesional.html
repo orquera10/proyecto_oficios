@@ -8,7 +8,8 @@
 <div class="portal-profesional">
 <header class="d-flex flex-wrap align-items-center justify-content-between gap-3 border-bottom pb-3 mb-4">
   <a class="fw-bold text-decoration-none fs-5" href="{% url 'oficios:bandeja' %}"><i class="bi bi-inbox me-2"></i>Mis oficios</a>
-  <div class="d-flex align-items-center gap-3">
+  <div class="d-flex flex-wrap align-items-center gap-3">
+    <a href="{% url 'core:manual_usuario' %}" target="_blank" rel="noopener">Manual de usuario</a>
     <span>{{ user.get_full_name|default:user.username }}</span>
     <form method="post" action="{% url 'logout' %}">{% csrf_token %}
       <button class="btn btn-outline-secondary btn-sm">Cerrar sesión</button>
