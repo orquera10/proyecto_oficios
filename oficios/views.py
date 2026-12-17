@@ -811,7 +811,11 @@ class RespuestaCreateView(LoginRequiredMixin, CreateView):
             detalle=(obj.respuesta or 'Se respondio el oficio').strip()[:200],
         )
         if self.directa:
-            messages.success(self.request, f'Respuesta de {self.oficio.codigo} registrada y enviada a validación.')
+            if nuevo_estado == 'respondido':
+                mensaje = f'Respuesta de {self.oficio.codigo} registrada y enviada a validación.'
+            else:
+                mensaje = f'Oficio {self.oficio.codigo} {nuevo_estado} a Coordinación OPD.'
+            messages.success(self.request, mensaje)
             return redirect('oficios:bandeja')
         messages.success(self.request, 'Respuesta registrada. Estado: ' + self.oficio.get_estado_display())
         return HttpResponseRedirect(reverse('oficios:detail', kwargs={'pk': self.oficio.pk}))

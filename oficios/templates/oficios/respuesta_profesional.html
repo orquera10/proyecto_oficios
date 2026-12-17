@@ -32,17 +32,56 @@
       <h2 class="h5">Responder por {{ oficio.institucion }}</h2>
       <p>Escribí la respuesta o adjuntá el informe en PDF. Podés incluir ambos.</p>
       {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+      <fieldset class="border rounded p-3 mb-3" id="opciones-respuesta">
+        <legend class="float-none w-auto px-2 fs-6 fw-semibold">Opciones de respuesta</legend>
+        <div class="d-flex flex-wrap gap-4">
+          <div class="form-check form-switch">
+            {{ form.devolver }}
+            <label class="form-check-label" for="{{ form.devolver.id_for_label }}">Devolver</label>
+          </div>
+          <div class="form-check form-switch">
+            {{ form.derivar }}
+            <label class="form-check-label" for="{{ form.derivar.id_for_label }}">Derivar</label>
+          </div>
+        </div>
+        <div class="form-text mt-2" aria-live="polite" id="destino-respuesta">Si elegís Devolver o Derivar, el oficio vuelve a Coordinación OPD. Sin marcar ninguna opción, pasa a validación.</div>
+      </fieldset>
       {% for field in form %}
+        {% if field.name == 'respuesta' or field.name == 'respuesta_pdf' %}
         <div class="mb-3">
           <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
           {{ field }}
           {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
           {% if field.errors %}<div class="alert alert-danger mt-2">{{ field.errors }}</div>{% endif %}
         </div>
+        {% endif %}
       {% endfor %}
-      <p class="small">Se registrará tu usuario y la hora de envío. El oficio pasará a validación y dejará de estar pendiente para todos los profesionales de la institución.</p>
-      <button type="submit" class="btn btn-primary align-self-end">Enviar respuesta</button>
+      <p class="small">Se registrará tu usuario y la hora de envío. El oficio dejará de estar pendiente para toda la institución.</p>
+      <button type="submit" id="enviar-respuesta" class="btn btn-primary align-self-end">Enviar respuesta</button>
     </form>
   </section>
 </div>
+{% endblock %}
+{% block extra_js %}
+<script>
+(() => {
+  const opciones = document.querySelectorAll('#opciones-respuesta input');
+  const destino = document.getElementById('destino-respuesta');
+  const boton = document.getElementById('enviar-respuesta');
+  const ayuda = destino.textContent;
+  function actualizar() {
+    const seleccion = Array.from(opciones).find(opcion => opcion.checked);
+    const devolver = seleccion?.name === 'devolver';
+    destino.textContent = seleccion
+      ? `El oficio volverá a Coordinación OPD con el estado «${devolver ? 'Devuelto' : 'Derivado'}» para su reasignación.`
+      : ayuda;
+    boton.textContent = seleccion ? (devolver ? 'Devolver a OPD' : 'Derivar a OPD') : 'Enviar respuesta';
+  }
+  opciones.forEach(opcion => opcion.addEventListener('change', () => {
+    if (opcion.checked) opciones.forEach(otra => { if (otra !== opcion) otra.checked = false; });
+    actualizar();
+  }));
+  actualizar();
+})();
+</script>
 {% endblock %}

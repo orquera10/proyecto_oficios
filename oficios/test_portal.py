@@ -87,7 +87,7 @@ class PortalTests(TestCase):
         self.client.force_login(self.par)
         self.assertContains(self.client.get(self.bandeja), self.oficio.codigo)
         self.client.force_login(self.user)
-        datos = dict(self.datos, id_profesional=self.par.pk, devolver='on', derivar='on',
+        datos = dict(self.datos, id_profesional=self.par.pk,
                      fecha_hora='2000-01-01T00:00', id_institucion=self.otra.pk)
         self.assertRedirects(self.client.post(self.url, datos), self.bandeja)
         resp = Respuesta.objects.get()
@@ -101,6 +101,45 @@ class PortalTests(TestCase):
         self.assertNotContains(self.client.get(self.bandeja), self.oficio.codigo)
         self.assertEqual(self.client.post(self.url, self.datos).status_code, 404)
         self.assertEqual(Respuesta.objects.count(), 1)
+
+    def test_opciones_excluyentes(self):
+        vista = self.client.get(self.url)
+        for nombre in ('devolver', 'derivar'):
+            self.assertContains(vista, f'name="{nombre}"', count=1)
+        datos = dict(self.datos, devolver='on', derivar='on')
+        self.assertContains(self.client.post(self.url, datos), 'Selecciona solo una opción')
+        self.assertFalse(Respuesta.objects.exists())
+        self.oficio.refresh_from_db()
+        self.assertEqual(self.oficio.estado, 'asignado')
+
+    def comprobar_retorno(self, opcion, estado):
+        datos = {**self.datos, opcion: 'on', 'id_profesional': self.par.pk}
+        resultado = self.client.post(self.url, datos, follow=True)
+        self.assertContains(resultado, f'{estado} a Coordinación OPD')
+        self.assertNotContains(resultado, 'enviada a validación')
+        self.oficio.refresh_from_db()
+        self.assertEqual(self.oficio.estado, estado)
+        self.assertTrue(self.oficio.movimientos.filter(usuario=self.user, estado_nuevo=estado).exists())
+        self.assertEqual(self.oficio.respuestas.get().id_profesional, self.user)
+        self.client.force_login(self.par)
+        self.assertNotContains(self.client.get(self.bandeja), self.oficio.codigo)
+        self.assertEqual(self.client.post(self.url, self.datos).status_code, 404)
+        opd = get_user_model().objects.create_user('opd')
+        UsuarioPerfil.objects.create(usuario=opd, id_sector=Sector.objects.create(nombre='Coordinación OPD'))
+        self.client.force_login(opd)
+        inicio = self.client.get(reverse('core:home'))
+        self.assertContains(inicio, self.oficio.codigo)
+        self.assertIn(self.oficio, inicio.context[f'ultimos_{estado}s'])
+        self.client.post(reverse('oficios:enviar', args=[self.oficio.pk]),
+                         {'nuevo_estado': 'asignado', 'institucion': self.otra.pk})
+        self.oficio.refresh_from_db()
+        self.assertEqual((self.oficio.estado, self.oficio.institucion), ('asignado', self.otra))
+
+    def test_devolver_a_opd(self):
+        self.comprobar_retorno('devolver', 'devuelto')
+
+    def test_derivar_a_opd(self):
+        self.comprobar_retorno('derivar', 'derivado')
 
     def test_desactivar_internet(self):
         self.inst.tiene_internet = False

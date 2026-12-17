@@ -58,10 +58,10 @@ class RespuestaForm(forms.ModelForm):
         self.fields['respuesta_pdf'].required = False
         self.directa = directa
         if directa:
-            for name in ('id_profesional', 'fecha_hora', 'devolver', 'derivar'):
+            for name in ('id_profesional', 'fecha_hora'):
                 self.fields.pop(name)
-            for field in self.fields.values():
-                field.widget.attrs['class'] = 'form-control'
+            for name in ('respuesta', 'respuesta_pdf'):
+                self.fields[name].widget.attrs['class'] = 'form-control'
             return
         # Filtrar profesionales por institución del oficio
         try:

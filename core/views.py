@@ -1,6 +1,8 @@
 from pathlib import Path
 
 from django.conf import settings
+from django.db.models import Max
+from django.db.models.functions import Coalesce
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 from django.utils.html import escape
@@ -36,6 +38,7 @@ def home(request):
     ultimos_cargados = []
     ultimos_asignados = []
     ultimos_devueltos = []
+    ultimos_derivados = []
     ultimos_incompetencia = []
     ultimos_enviados = []
     ultimos_respondidos_un_check = []
@@ -52,11 +55,13 @@ def home(request):
             .select_related('institucion', 'juzgado', 'caso')
             .order_by('-creado')[:8]
         )
-        ultimos_devueltos = list(
-            Oficio.objects.filter(estado='devuelto')
-            .select_related('institucion', 'juzgado', 'caso')
-            .order_by('-creado')[:8]
+        retornos = (
+            Oficio.objects.select_related('institucion', 'caso')
+            .annotate(fecha_retorno=Coalesce(Max('respuestas__creacion'), 'creado'))
+            .order_by('-fecha_retorno', '-pk')
         )
+        ultimos_devueltos = list(retornos.filter(estado='devuelto')[:8])
+        ultimos_derivados = list(retornos.filter(estado='derivado')[:8])
         ultimos_incompetencia = list(
             Oficio.objects.filter(estado='incompetencia')
             .select_related('institucion', 'juzgado', 'caso')
@@ -120,6 +125,7 @@ def home(request):
         'ultimos_cargados': ultimos_cargados,
         'ultimos_asignados': ultimos_asignados,
         'ultimos_devueltos': ultimos_devueltos,
+        'ultimos_derivados': ultimos_derivados,
         'ultimos_incompetencia': ultimos_incompetencia,
         'ultimos_enviados': ultimos_enviados,
         'ultimos_respondidos_un_check': ultimos_respondidos_un_check,

@@ -1,0 +1,26 @@
+<div class="col-12 col-lg-6">
+    <div class="card h-100 border-0 shadow-sm">
+        <div class="card-header bg-light d-flex justify-content-between align-items-center">
+            <span><i class="fas {{ icono }} me-2 text-secondary"></i>{{ titulo }}</span>
+            <a href="{% url 'oficios:list_by_estado' estado %}" class="btn btn-sm btn-outline-primary">Ver todos</a>
+        </div>
+        {% if retornos %}
+            <div class="list-group list-group-flush">
+                {% for oficio in retornos %}
+                    <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-start" href="{% url 'oficios:detail' oficio.pk %}">
+                        <div class="me-3">
+                            <div class="fw-semibold">{{ oficio.codigo }} - {{ oficio.caratula_oficio|default:"Sin carátula" }}</div>
+                            <div class="text-muted small">
+                                {% if oficio.caso %}Caso: {{ oficio.caso.codigo|default:oficio.caso.pk }} - {% endif %}
+                                Inst.: {{ oficio.institucion.nombre|default:"-" }}
+                            </div>
+                        </div>
+                        <span class="text-muted small">{{ oficio.fecha_retorno|date:"d/m/Y H:i" }}</span>
+                    </a>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="text-muted p-3">No hay oficios {{ titulo|lower }} recientemente.</div>
+        {% endif %}
+    </div>
+</div>
