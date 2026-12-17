@@ -2,7 +2,9 @@
 {% block portal %}
 <h1 class="h3">Pendientes de respuesta <span class="badge bg-primary">{{ page_obj.paginator.count }}</span></h1>
 {% if instituciones %}
-  <p class="text-body-secondary mb-4">Instituciones habilitadas · {{ instituciones|join:", " }}</p>
+  <p class="instituciones-habilitadas mb-4">
+    <strong>Instituciones habilitadas</strong> · {{ instituciones|join:", " }}
+  </p>
   {% for oficio in page_obj %}
     <article class="card mb-3">
       <div class="card-body d-flex flex-wrap align-items-center gap-3">

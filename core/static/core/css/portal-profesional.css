@@ -1,0 +1,67 @@
+.portal-profesional {
+    --enlace: #15557e;
+    --accion: #17618c;
+    --accion-hover: #10496e;
+    overflow-wrap: anywhere;
+}
+
+html[data-theme="dark"] .portal-profesional {
+    --enlace: #8bd3ff;
+}
+
+.portal-profesional .instituciones-habilitadas {
+    color: var(--text-700);
+    line-height: 1.6;
+}
+
+.portal-profesional a:not(.btn),
+.portal-profesional .btn-outline-primary {
+    color: var(--enlace);
+}
+
+.portal-profesional .btn-outline-primary {
+    border-color: currentColor;
+}
+
+.portal-profesional a:not(.btn):hover {
+    color: var(--text-900);
+    text-decoration: underline !important;
+}
+
+.portal-profesional .btn-primary {
+    color: #fff;
+    background: var(--accion);
+}
+
+.portal-profesional .badge.bg-primary {
+    background-color: var(--accion) !important;
+}
+
+.portal-profesional .badge.bg-danger {
+    background-color: #b42837 !important;
+    font-size: .875rem;
+    white-space: normal;
+}
+
+.portal-profesional .btn:is(:hover, :focus-visible, :active) {
+    color: #fff;
+    background: var(--accion-hover);
+    border-color: var(--enlace);
+}
+
+.portal-profesional :is(a, button):focus-visible {
+    outline: 3px solid var(--enlace);
+    outline-offset: 3px;
+}
+
+.portal-profesional .card-body > .flex-grow-1 {
+    min-width: 0;
+    flex-basis: 20rem;
+}
+
+@media (max-width: 575.98px) {
+    .portal-profesional article .btn,
+    .portal-profesional button[type="submit"] {
+        width: 100%;
+    }
+}

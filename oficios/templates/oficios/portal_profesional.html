@@ -1,6 +1,11 @@
 {% extends 'base.html' %}
 {% block title %}Oficios · Profesionales{% endblock %}
+{% load static %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'core/css/portal-profesional.css' %}">
+{% endblock %}
 {% block content %}
+<div class="portal-profesional">
 <header class="d-flex flex-wrap align-items-center justify-content-between gap-3 border-bottom pb-3 mb-4">
   <a class="fw-bold text-decoration-none fs-5" href="{% url 'oficios:bandeja' %}"><i class="bi bi-inbox me-2"></i>Mis oficios</a>
   <div class="d-flex align-items-center gap-3">
@@ -11,4 +16,5 @@
   </div>
 </header>
 {% block portal %}{% endblock %}
+</div>
 {% endblock %}
