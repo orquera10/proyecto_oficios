@@ -63,7 +63,7 @@
         </div>
         {% endif %}
 
-        <fieldset class="record-child-filters">
+        <fieldset id="opciones-respuesta" class="record-child-filters">
           <legend>Opciones de respuesta</legend>
           <div class="respuesta-options">
         <div class="form-check form-switch">
@@ -119,4 +119,8 @@
   </div>
 
 </div>
+{% endblock %}
+
+{% block extra_js %}
+{% include 'oficios/opciones_respuesta_js.html' %}
 {% endblock %}

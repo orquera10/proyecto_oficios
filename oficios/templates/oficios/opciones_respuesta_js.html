@@ -1,0 +1,22 @@
+<script>
+(() => {
+  const opciones = document.querySelectorAll('#opciones-respuesta input');
+  const destino = document.getElementById('destino-respuesta');
+  const boton = document.getElementById('enviar-respuesta');
+  const ayuda = destino?.textContent;
+  function actualizar() {
+    if (!destino || !boton) return;
+    const seleccion = Array.from(opciones).find(opcion => opcion.checked);
+    const devolver = seleccion?.name === 'devolver';
+    destino.textContent = seleccion
+      ? `El oficio volverá a Coordinación OPD con el estado «${devolver ? 'Devuelto' : 'Derivado'}» para su reasignación.`
+      : ayuda;
+    boton.textContent = seleccion ? (devolver ? 'Devolver a OPD' : 'Derivar a OPD') : 'Enviar respuesta';
+  }
+  opciones.forEach(opcion => opcion.addEventListener('change', () => {
+    if (opcion.checked) opciones.forEach(otra => { if (otra !== opcion) otra.checked = false; });
+    actualizar();
+  }));
+  actualizar();
+})();
+</script>
