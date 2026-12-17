@@ -189,6 +189,21 @@ class Caso(models.Model):
             self.codigo = self._generar_codigo()
         super().save(*args, **kwargs)
         
+    @classmethod
+    def recalcular_estados(cls, *ids):
+        """Recalcular dentro de la transacción del oficio, en orden de bloqueo estable."""
+        ids = {pk for pk in ids if pk is not None}
+        for caso in cls.objects.select_for_update().filter(pk__in=ids).order_by('pk'):
+            if caso.oficios.exclude(estado='enviado').exists():
+                estado = 'EN_PROCESO'
+            elif caso.oficios.exists():
+                estado = 'CERRADO'
+            else:
+                estado = 'ABIERTO'
+            if caso.estado != estado:
+                caso.estado = estado
+                caso.save(update_fields=['estado', 'actualizado'])
+
     def get_all_movimientos(self):
         """
         Obtiene todos los movimientos de los oficios relacionados con este caso.

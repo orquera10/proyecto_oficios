@@ -645,13 +645,14 @@ class OficioFormUploadTests(TestCase):
         self.assertIn('.zip', form.fields['archivo_pdf'].widget.attrs['accept'])
         self.assertIn('.rar', form.fields['archivo_pdf'].widget.attrs['accept'])
 
-        uploaded = SimpleUploadedFile(
-            'archivo.zip',
-            b'zip-data',
-            content_type='application/zip',
-        )
-        form = OficioForm(files={'archivo_pdf': uploaded})
-        self.assertTrue(form.is_valid())
+        for ext in ('zip', 'rar'):
+            with self.subTest(ext=ext):
+                uploaded = SimpleUploadedFile(f'archivo.{ext}', b'datos')
+                form = OficioForm(
+                    data={'fecha_emision': '2026-09-17T10:00'},
+                    files={'archivo_pdf': uploaded},
+                )
+                self.assertTrue(form.is_valid(), form.errors)
 
 
 class OficioJudicialFormTests(TestCase):

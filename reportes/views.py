@@ -44,8 +44,9 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         start, end = self.get_filters()
         oficios_qs = self.get_base_oficios()
 
-        today = timezone.localdate()
-        upcoming_limit = today + timedelta(days=7)
+        now = timezone.now()
+        abiertos = oficios_qs.exclude(estado='enviado')
+        proximos = abiertos.filter(fecha_vencimiento__range=(now, now + timedelta(days=7)))
 
         estado_labels = dict(Oficio.ESTADO_CHOICES)
         estado_counts = {key: 0 for key in estado_labels.keys()}
@@ -101,12 +102,9 @@ class DashboardView(LoginRequiredMixin, TemplateView):
                 'total_oficios': oficios_qs.count(),
                 'respondidos': oficios_qs.filter(estado='respondido').count(),
                 'enviados': oficios_qs.filter(estado='enviado').count(),
-                'pendientes': oficios_qs.filter(estado__in=['cargado', 'asignado', 'devuelto', 'en_revision']).count(),
-                'vencidos': oficios_qs.filter(fecha_vencimiento__lt=today).count(),
-                'proximos': oficios_qs.filter(
-                    fecha_vencimiento__gte=today,
-                    fecha_vencimiento__lte=upcoming_limit
-                ).count(),
+                'pendientes': abiertos.exclude(estado='respondido').count(),
+                'vencidos': abiertos.filter(fecha_vencimiento__lt=now).count(),
+                'proximos': proximos.count(),
                 'casos_vinculados': oficios_qs.exclude(caso__isnull=True).values('caso_id').distinct().count(),
             },
             'estado_labels': estado_labels,
@@ -117,11 +115,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             'top_juzgados': top_juzgados,
             'movimientos_recientes': movimientos_recientes,
             'respuestas_recientes': respuestas_recientes,
-            'oficios_proximos_vencer': (
-                oficios_qs
-                .filter(fecha_vencimiento__gte=today)
-                .order_by('fecha_vencimiento')[:5]
-            ),
+            'oficios_proximos_vencer': proximos.order_by('fecha_vencimiento', 'pk')[:5],
         })
 
         return context

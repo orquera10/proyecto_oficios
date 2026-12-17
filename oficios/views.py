@@ -302,10 +302,6 @@ class OficioCreateView(LoginRequiredMixin, CreateView):
             )
             creados.append(obj)
 
-        if plantilla.caso and plantilla.caso.estado == 'ABIERTO':
-            plantilla.caso.estado = 'EN_PROCESO'
-            plantilla.caso.save()
-
         if len(creados) == 1:
             self.object = creados[0]
             messages.success(self.request, self.get_model_config()['success'])

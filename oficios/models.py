@@ -1,8 +1,9 @@
 ﻿import os
 import uuid
 from datetime import timedelta
-from django.db import models
-from django.db.models import Q
+from django.db import models, transaction
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.core.validators import MinValueValidator, FileExtensionValidator, RegexValidator
@@ -461,7 +462,12 @@ class Oficio(models.Model):
             return timezone.make_aware(fecha_manual, timezone.get_current_timezone())
         return self._calcular_fecha_vencimiento()
 
+    @transaction.atomic
     def save(self, *args, **kwargs):
+        caso_anterior = None
+        if self.pk:
+            caso_anterior = (Oficio.objects.select_for_update()
+                             .filter(pk=self.pk).values_list('caso_id', flat=True).first())
         if self.legajo:
             self.legajo = self.legajo.upper()
         if self.expediente:
@@ -524,24 +530,7 @@ class Oficio(models.Model):
         
         super().save(*args, **kwargs)
 
-        # Actualizar estado del caso segun estados de sus oficios
-        try:
-            if self.caso_id:
-                caso = self.caso
-                qs = caso.oficios.all()
-                # Si todos los oficios del caso estan 'enviado' => CERRADO
-                if qs.exists() and not qs.filter(~Q(estado='enviado')).exists():
-                    if caso.estado != 'CERRADO':
-                        caso.estado = 'CERRADO'
-                        caso.save(update_fields=['estado'])
-                else:
-                    # Si estaba CERRADO y se agrega/cambia un oficio a otro estado => EN_PROCESO
-                    if caso.estado == 'CERRADO':
-                        caso.estado = 'EN_PROCESO'
-                        caso.save(update_fields=['estado'])
-        except Exception:
-            # No bloquear el guardado del oficio por errores al actualizar el caso
-            pass
+        Caso.recalcular_estados(caso_anterior, self.caso_id)
 
     def get_estado_badge_class(self):
         """Devuelve la clase de Bootstrap para el badge de estado."""
@@ -587,6 +576,11 @@ class Oficio(models.Model):
                 if os.path.exists(directory) and not os.listdir(directory):
                     os.rmdir(directory)
         super().delete(*args, **kwargs)
+
+
+@receiver(post_delete, sender=Oficio)
+def actualizar_caso_tras_eliminar(sender, instance, **kwargs):
+    Caso.recalcular_estados(instance.caso_id)
 
 
 class OficioMPA(Oficio):

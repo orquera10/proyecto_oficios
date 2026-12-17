@@ -4,6 +4,7 @@ from django.test import SimpleTestCase, TestCase
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from personas.models import Nino
+from oficios.models import Oficio
 from .models import Caso
 from .filters import CasoFilter
 
@@ -82,3 +83,36 @@ class CasoFormTemplateTests(SimpleTestCase):
 
         self.assertIn('{{ relacion.tipo_relacion|default:"-" }}', content)
         self.assertIn('{{ relacion.observaciones|default:"-" }}', content)
+
+
+class EstadoCasoTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username='estado')
+        self.caso = Caso.objects.create(usuario=self.user)
+
+    def assertEstado(self, caso, estado):
+        caso.refresh_from_db()
+        self.assertEqual(caso.estado, estado)
+
+    def test_mover_y_desvincular_actualiza_ambos_casos(self):
+        otro = Caso.objects.create(usuario=self.user)
+        Oficio.objects.create(caso=self.caso, estado='enviado')
+        self.assertEstado(self.caso, 'CERRADO')
+        pendiente = Oficio.objects.create(caso=self.caso, estado='asignado')
+        self.assertEstado(self.caso, 'EN_PROCESO')
+        pendiente.caso = otro
+        pendiente.save(update_fields=['caso'])
+        self.assertEstado(self.caso, 'CERRADO')
+        self.assertEstado(otro, 'EN_PROCESO')
+        pendiente.caso = None
+        pendiente.save(update_fields=['caso'])
+        self.assertEstado(otro, 'ABIERTO')
+
+    def test_enviar_y_eliminar(self):
+        oficio = Oficio.objects.create(caso=self.caso)
+        self.assertEstado(self.caso, 'EN_PROCESO')
+        oficio.estado = 'enviado'
+        oficio.save()
+        self.assertEstado(self.caso, 'CERRADO')
+        Oficio.objects.filter(caso=self.caso).delete()
+        self.assertEstado(self.caso, 'ABIERTO')
