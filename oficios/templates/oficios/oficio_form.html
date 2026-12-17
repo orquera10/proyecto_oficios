@@ -24,10 +24,50 @@
     }
     .mpa-fields .mpa-section i { color: var(--brand-500); }
     html[data-theme="dark"] .mpa-fields .mpa-section i { color: var(--accent-300); }
-    html[data-theme="dark"] .mpa-fields input[type="datetime-local"] { color-scheme: dark; }
-    html[data-theme="dark"] .mpa-fields input:-webkit-autofill {
-        -webkit-text-fill-color: var(--text-900);
-        -webkit-box-shadow: 0 0 0 1000px #0f1a28 inset;
+    #oficio-form .mpa-fields {
+        color-scheme: light;
+        --campo-fondo: #f7faff;
+        --campo-activo: #fff;
+        --campo-texto: #102a43;
+        --campo-ejemplo: #52657a;
+        --campo-foco: #17659d;
+    }
+    html[data-theme="dark"] #oficio-form .mpa-fields {
+        color-scheme: dark;
+        --campo-fondo: #0f1a28;
+        --campo-activo: #132338;
+        --campo-texto: #f1f5f9;
+        --campo-ejemplo: #adc0d6;
+        --campo-foco: #69bfff;
+    }
+    #oficio-form .mpa-fields :is(.form-control, .form-select) {
+        background-color: var(--campo-fondo);
+        color: var(--campo-texto);
+        caret-color: var(--campo-texto);
+    }
+    #oficio-form .mpa-fields .form-control::placeholder {
+        color: var(--campo-ejemplo);
+        opacity: 1;
+    }
+    #oficio-form .mpa-fields :is(.form-control, .form-select):focus {
+        --campo-fondo: var(--campo-activo);
+        border-color: var(--campo-foco);
+        outline: 2px solid var(--campo-foco);
+        outline-offset: 1px;
+        box-shadow: none;
+    }
+    /* El navegador impone un fondo propio al autocompletar. Mantener el
+       relleno interior al enfocar y dibujar el foco con un contorno separado. */
+    #oficio-form .mpa-fields input:is(:autofill, :-webkit-autofill) {
+        -webkit-text-fill-color: var(--campo-texto);
+        caret-color: var(--campo-texto);
+        box-shadow: inset 0 0 0 1000px var(--campo-fondo) !important;
+        transition: none;
+    }
+    #oficio-form .mpa-fields .select2-selection__placeholder,
+    #oficio-form .mpa-fields .select2-search__field::placeholder {
+        color: var(--campo-ejemplo);
+        opacity: 1;
     }
     @media (max-width: 575.98px) {
         .mpa-fields .form-control { min-width: 0; }
