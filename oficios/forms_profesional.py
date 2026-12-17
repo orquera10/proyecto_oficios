@@ -1,5 +1,9 @@
 from django import forms
 from django.db import transaction
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.hashers import check_password
+from django.core.exceptions import ValidationError
+from core.auth_backends import CLAVE_IMPORTADA
 from django.contrib.auth import get_user_model
 from core.models import UsuarioPerfil
 from .models import Institucion
@@ -60,9 +64,17 @@ class ProfesionalForm(forms.ModelForm):
         cleaned = super().clean()
         p1 = cleaned.get('password1')
         p2 = cleaned.get('password2')
-        if p1 or p2:
-            if p1 != p2:
-                self.add_error('password2', 'Las contraseñas no coinciden.')
+        if not p1 and self.instance._state.adding and cleaned.get('is_active'):
+            self.add_error('password1', 'Ingrese una contraseña individual para habilitar el acceso.')
+        if p1 and p1 == p2:
+            try:
+                validate_password(p1, self.instance)
+                if check_password(p1, CLAVE_IMPORTADA):
+                    raise ValidationError('Use una contraseña individual.')
+            except ValidationError as error:
+                self.add_error('password1', error)
+        if p1 != p2:
+            self.add_error('password2', 'Las contraseñas no coinciden.')
         return cleaned
 
     @transaction.atomic
@@ -75,6 +87,8 @@ class ProfesionalForm(forms.ModelForm):
         p1 = self.cleaned_data.get('password1')
         if p1:
             user.set_password(p1)
+        elif user._state.adding:
+            user.set_unusable_password()
         if commit:
             user.save()
         # Asegurar perfil profesional e instituciones

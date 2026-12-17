@@ -49,12 +49,20 @@ class RespuestaForm(forms.ModelForm):
         }
 
     def __init__(self, *args, **kwargs):
+        directa = kwargs.pop('directa', False)
         oficio = kwargs.pop('oficio', None)
         super().__init__(*args, **kwargs)
         if not self.instance.pk and not self.initial.get('fecha_hora'):
             local_now = timezone.localtime(timezone.now())
             self.initial['fecha_hora'] = local_now.strftime('%Y-%m-%dT%H:%M')
         self.fields['respuesta_pdf'].required = False
+        self.directa = directa
+        if directa:
+            for name in ('id_profesional', 'fecha_hora', 'devolver', 'derivar'):
+                self.fields.pop(name)
+            for field in self.fields.values():
+                field.widget.attrs['class'] = 'form-control'
+            return
         # Filtrar profesionales por institución del oficio
         try:
             institucion = None
@@ -92,6 +100,11 @@ class RespuestaForm(forms.ModelForm):
         archivo = self.cleaned_data.get('respuesta_pdf')
         if archivo and archivo.size > 10 * 1024 * 1024:
             raise forms.ValidationError('El PDF supera los 10 MB.')
+        if archivo and self.directa:
+            firma = archivo.read(5)
+            archivo.seek(0)
+            if firma != b'%PDF-':
+                raise forms.ValidationError('Seleccione un archivo PDF válido.')
         return archivo
 
     def clean(self):

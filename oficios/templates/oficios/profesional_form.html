@@ -13,6 +13,8 @@
     <div class="card-body">
       <form method="post">
         {% csrf_token %}
+        <p class="form-text">Para ingresar, el profesional necesita una cuenta activa y una contraseña individual. Si fue importado con una clave compartida, asignale una nueva. Solo verá pendientes de las instituciones con internet.</p>
+        {% if form.errors %}<div class="alert alert-danger">{{ form.errors }}</div>{% endif %}
         <div class="row g-3">
           <div class="col-md-4">
             <label class="form-label" for="id_username">Usuario</label>

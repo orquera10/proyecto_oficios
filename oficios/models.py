@@ -88,6 +88,7 @@ def sumar_dias_habiles(fecha_base, dias_habiles):
 # ya que la relación ahora se manejará a través del modelo Caso
 
 class Institucion(models.Model):
+    tiene_internet = models.BooleanField(default=False, verbose_name='Cuenta con internet')
     nombre = models.CharField(max_length=100, verbose_name='Nombre de la Institución')
     direccion = models.TextField(verbose_name='Dirección', blank=True, null=True)
     email = models.EmailField(verbose_name='Email', blank=True, null=True)

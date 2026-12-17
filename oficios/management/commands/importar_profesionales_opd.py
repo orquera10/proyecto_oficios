@@ -12,7 +12,6 @@ from core.models import UsuarioPerfil
 User = get_user_model()
 
 EXCEL_PERSONAL_PATH = r'\\snfserver2\Informatica\notas de pedido\capacitaciones_GDE\personal_OPD_limpio.xlsx'
-DEFAULT_PASSWORD = 'opd.usuario.2026'
 
 MAPA_OPD_A_BD = {
     'Abra Pampa': 'O.P.D.N.N.A. ABRA PAMPA',
@@ -57,7 +56,7 @@ def generar_username_base(nombre, apellido):
     return f"{ini}{ape}"
 
 class Command(BaseCommand):
-    help = 'Importa la nómina de profesionales desde personal_OPD_limpio.xlsx asignando su OPD oficial y credenciales genéricas.'
+    help = 'Importa la nómina de profesionales desde personal_OPD_limpio.xlsx asignando su OPD oficial sin habilitar una contraseña compartida.'
 
     def add_arguments(self, parser):
         parser.add_argument('--dry-run', action='store_true', help='Simular sin crear usuarios en base de datos.')
@@ -69,7 +68,6 @@ class Command(BaseCommand):
 
         self.stdout.write(self.style.NOTICE("=== Importación de Profesionales de OPD ==="))
         self.stdout.write(f"Modo: {'DRY RUN (Simulación)' if dry_run else 'REAL'}")
-        self.stdout.write(f"Contraseña genérica asignada: '{DEFAULT_PASSWORD}'")
         if limite:
             self.stdout.write(f"Límite: {limite}")
 
@@ -175,9 +173,9 @@ class Command(BaseCommand):
                         }
                     )
 
-                    # Si es nuevo, asignar password genérico
+                    # Requiere una contraseña individual antes de ingresar
                     if was_created:
-                        user.set_password(DEFAULT_PASSWORD)
+                        user.set_unusable_password()
                         user.save()
                         creados += 1
                     else:

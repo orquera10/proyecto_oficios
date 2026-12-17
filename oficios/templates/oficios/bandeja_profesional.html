@@ -1,0 +1,35 @@
+{% extends 'oficios/portal_profesional.html' %}
+{% block portal %}
+<h1 class="h3">Pendientes de respuesta <span class="badge bg-primary">{{ page_obj.paginator.count }}</span></h1>
+{% if instituciones %}
+  <p class="text-body-secondary mb-4">Instituciones habilitadas · {{ instituciones|join:", " }}</p>
+  {% for oficio in page_obj %}
+    <article class="card mb-3">
+      <div class="card-body d-flex flex-wrap align-items-center gap-3">
+        <div class="flex-grow-1">
+          <div class="small fw-semibold mb-1">{{ oficio.institucion }}</div>
+          <h2 class="h5 mb-1">{{ oficio.get_tipo_documento_display }} {{ oficio.nro_oficio|default:"" }} · {{ oficio.codigo }}</h2>
+          {% if oficio.caratula_oficio %}<p class="mb-1">{{ oficio.caratula_oficio|truncatechars:120 }}</p>{% endif %}
+          {% if oficio.fecha_vencimiento %}
+            <span class="{% if oficio.fecha_vencimiento < ahora %}badge bg-danger{% else %}small{% endif %}">
+              {% if oficio.fecha_vencimiento < ahora %}Venció{% else %}Vence{% endif %} el {{ oficio.fecha_vencimiento|date:"d/m/Y H:i" }}
+            </span>
+          {% else %}<small>Sin vencimiento</small>{% endif %}
+        </div>
+        <a class="btn btn-primary" href="{% url 'oficios:responder' oficio.pk %}">Ver y responder</a>
+      </div>
+    </article>
+  {% empty %}
+    <div class="card card-body">No hay oficios pendientes de respuesta.</div>
+  {% endfor %}
+  {% if page_obj.has_other_pages %}
+    <nav class="d-flex gap-3 justify-content-center">
+      {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">Anterior</a>{% endif %}
+      Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}
+      {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Siguiente</a>{% endif %}
+    </nav>
+  {% endif %}
+{% else %}
+  <div class="alert alert-info">No tenés instituciones con internet habilitadas. Consultá con Coordinación OPD para revisar tu asignación.</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends 'oficios/portal_profesional.html' %}
+{% block portal %}
+<a href="{% url 'oficios:bandeja' %}" class="text-decoration-none"><i class="bi bi-arrow-left"></i> Volver a pendientes</a>
+<h1 class="h3 my-3">{{ oficio.get_tipo_documento_display }} {{ oficio.nro_oficio|default:"" }} · {{ oficio.codigo }}</h1>
+<div class="row g-4">
+  <section class="col-lg-5">
+    <div class="card card-body">
+      <h2 class="h5">{{ oficio.institucion }}</h2>
+      <dl>
+        <dt>Agente emisor</dt><dd>{{ oficio.juzgado|default:"Sin informar" }}</dd>
+        <dt>Carátula</dt><dd>{{ oficio.caratula_oficio|default:oficio.caratula|default:"Sin informar" }}</dd>
+        {% if oficio.expediente %}<dt>Expediente</dt><dd>{{ oficio.expediente }}</dd>{% endif %}
+        {% if oficio.legajo %}<dt>Legajo</dt><dd>{{ oficio.legajo }}</dd>{% endif %}
+        {% if oficio.denuncia %}<dt>Denuncia</dt><dd>{{ oficio.denuncia }}</dd>{% endif %}
+        <dt>Emisión</dt><dd>{{ oficio.fecha_emision|date:"d/m/Y H:i"|default:"Sin informar" }}</dd>
+        <dt>Vencimiento</dt><dd>{{ oficio.fecha_vencimiento|date:"d/m/Y H:i"|default:"Sin plazo" }}</dd>
+        {% if asignacion.detalle %}<dt>Observaciones de la asignación</dt><dd>{{ asignacion.detalle|linebreaksbr }}</dd>{% endif %}
+      </dl>
+      {% if oficio.archivo_pdf %}
+        <a class="btn btn-outline-primary mb-2" href="{% url 'oficios:adjunto' oficio.pk 'original' oficio.pk %}" target="_blank" rel="noopener">Abrir oficio original</a>
+      {% endif %}
+      {% if asignacion.archivo_pdf %}
+        <a class="btn btn-outline-primary" href="{% url 'oficios:adjunto' oficio.pk 'movimiento' asignacion.pk %}" target="_blank" rel="noopener">Abrir adjunto de la asignación</a>
+      {% endif %}
+    </div>
+  </section>
+  <section class="col-lg-7">
+    <form class="card card-body" method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <input type="hidden" name="institucion" value="{{ oficio.institucion_id }}">
+      <input type="hidden" name="asignacion" value="{{ asignacion.pk|default:0 }}">
+      <h2 class="h5">Responder por {{ oficio.institucion }}</h2>
+      <p>Escribí la respuesta o adjuntá el informe en PDF. Podés incluir ambos.</p>
+      {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+      {% for field in form %}
+        <div class="mb-3">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+          {% if field.errors %}<div class="alert alert-danger mt-2">{{ field.errors }}</div>{% endif %}
+        </div>
+      {% endfor %}
+      <p class="small">Se registrará tu usuario y la hora de envío. El oficio pasará a validación y dejará de estar pendiente para todos los profesionales de la institución.</p>
+      <button type="submit" class="btn btn-primary align-self-end">Enviar respuesta</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

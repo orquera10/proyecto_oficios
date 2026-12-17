@@ -19,6 +19,8 @@
         <dd class="col-sm-9">{{ institucion.email|default:"-" }}</dd>
         <dt class="col-sm-3">Dirección</dt>
         <dd class="col-sm-9">{{ institucion.direccion|default:"-" }}</dd>
+        <dt class="col-sm-3">Cuenta con internet</dt>
+        <dd class="col-sm-9">{{ institucion.tiene_internet|yesno:"Sí,No" }}</dd>
       </dl>
       {% if can_manage_referencias %}
       <div class="mt-3">

@@ -103,6 +103,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'core.middleware.AccesoProfesionalMiddleware',
     'simple_history.middleware.HistoryRequestMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -203,7 +204,7 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = False  # La sesión no expira al cerrar el nav
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10485760  # 10MB en bytes
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10485760  # 10MB en bytes
 
-# Autenticación: bloquear profesionales
+# Autenticación con control de credenciales importadas
 AUTHENTICATION_BACKENDS = [
-    'core.auth_backends.NoProfesionalesBackend',
+    'core.auth_backends.OficiosBackend',
 ]

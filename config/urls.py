@@ -4,7 +4,6 @@ URL configuration for core project.
 from django.contrib import admin
 from django.urls import path, include
 from django.contrib.auth import views as auth_views
-from core.forms import ProfesionalBlockAuthenticationForm
 from core.health import health
 
 urlpatterns = [
@@ -16,7 +15,6 @@ urlpatterns = [
     path('casos/', include(('casos.urls', 'casos'), namespace='casos')),
     path('reportes/', include(('reportes.urls', 'reportes'), namespace='reportes')),
     path('accounts/login/', auth_views.LoginView.as_view(
-        form_class=ProfesionalBlockAuthenticationForm,
         extra_context={'hide_navbar': True}
     ), name='login'),
     path('accounts/', include('django.contrib.auth.urls')),

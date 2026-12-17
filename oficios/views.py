@@ -11,6 +11,7 @@ from django.views.decorators.cache import never_cache
 from personas.models import Nino
 from django.conf import settings
 from django.core.mail import EmailMessage
+from django.core.paginator import Paginator
 from django.core.validators import validate_email
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction, IntegrityError
@@ -29,7 +30,9 @@ from casos.models import Caso
 from .forms import OficioForm, OficioUpdateForm, OficioMPAForm, OficioJudicialForm, NotaForm
 from .forms_respuesta import RespuestaForm
 from .filters import OficioFilter
-from .permissions import acciones, permisos, SectorRequeridoMixin
+from .permissions import (
+    acciones, permisos, SectorRequeridoMixin, instituciones_en_linea, pendientes_profesional,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -43,13 +46,43 @@ def registrar_cambio(oficio, user, detalle, archivo=None):
 
 
 @login_required
+@require_http_methods(['GET'])
+def bandeja_profesional(request):
+    if not getattr(request, 'es_profesional', False):
+        raise PermissionDenied
+    pendientes = pendientes_profesional(request.user).select_related('institucion').order_by(
+        F('fecha_vencimiento').asc(nulls_last=True), '-pk')
+    return render(request, 'oficios/bandeja_profesional.html', {
+        'hide_navbar': True,
+        'instituciones': instituciones_en_linea(request.user),
+        'page_obj': Paginator(pendientes, 20).get_page(request.GET.get('page')),
+        'ahora': timezone.now(),
+    })
+
+
+def ultima_asignacion(oficio):
+    return oficio.movimientos.filter(
+        estado_nuevo='asignado', institucion=oficio.institucion
+    ).exclude(estado_anterior='asignado').order_by('-pk').first()
+
+
+@login_required
 @never_cache
 @require_http_methods(['GET'])
 def adjunto(request, pk, tipo, referencia):
     """Resolver el archivo por su relación con el oficio, nunca desde una ruta del cliente."""
-    if not permisos(request.user)['lectura']:
+    if getattr(request, 'es_profesional', False):
+        oficio = get_object_or_404(pendientes_profesional(request.user), pk=pk)
+        if tipo == 'movimiento':
+            asignacion = ultima_asignacion(oficio)
+            if not asignacion or asignacion.pk != referencia:
+                raise Http404
+        elif tipo != 'original':
+            raise Http404
+    elif permisos(request.user)['lectura']:
+        oficio = get_object_or_404(Oficio, pk=pk)
+    else:
         raise PermissionDenied
-    oficio = get_object_or_404(Oficio, pk=pk)
     if tipo == 'original' and referencia == oficio.pk:
         archivo = oficio.archivo_pdf
     elif tipo == 'movimiento':
@@ -707,10 +740,15 @@ class RespuestaCreateView(LoginRequiredMixin, CreateView):
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
         kwargs['oficio'] = self.oficio
+        kwargs['directa'] = self.directa
         return kwargs
 
     def dispatch(self, request, *args, **kwargs):
-        if request.user.is_authenticated:
+        self.directa = getattr(request, 'es_profesional', False)
+        if self.directa:
+            self.oficio = get_object_or_404(pendientes_profesional(request.user), pk=kwargs['pk'])
+            self.template_name = 'oficios/respuesta_profesional.html'
+        elif request.user.is_authenticated:
             self.oficio = get_object_or_404(Oficio, pk=kwargs['pk'])
             if 'responder' not in acciones(request.user, self.oficio):
                 messages.error(request, 'No puede responder este oficio en su estado actual.')
@@ -727,16 +765,29 @@ class RespuestaCreateView(LoginRequiredMixin, CreateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['oficio'] = self.oficio
+        if self.directa:
+            context.update(hide_navbar=True, asignacion=ultima_asignacion(self.oficio))
         return context
+
     @transaction.atomic
     def form_valid(self, form):
         self.oficio = get_object_or_404(Oficio.objects.select_for_update(), pk=self.oficio.pk)
+        if self.directa:
+            asignacion = ultima_asignacion(self.oficio)
+            if (self.oficio.estado != 'asignado' or
+                    self.request.POST.get('institucion') != str(self.oficio.institucion_id) or
+                    self.request.POST.get('asignacion') != str(asignacion.pk if asignacion else 0)):
+                messages.error(self.request, 'La asignación cambió. Revise los pendientes antes de responder.')
+                return redirect('oficios:bandeja')
         if 'responder' not in acciones(self.request.user, self.oficio):
             messages.error(self.request, 'El oficio cambió mientras completaba la respuesta.')
             return redirect('oficios:detail', pk=self.oficio.pk)
         obj = form.save(commit=False)
         obj.id_oficio = self.oficio
         obj.id_usuario = self.request.user
+        if self.directa:
+            obj.id_profesional = self.request.user
+            obj.fecha_hora = timezone.now()
         obj.id_institucion = obj.id_institucion or self.oficio.institucion
         obj.save()
         nuevo_estado = ('derivado' if form.cleaned_data.get('derivar') else
@@ -759,5 +810,8 @@ class RespuestaCreateView(LoginRequiredMixin, CreateView):
             institucion=self.oficio.institucion,
             detalle=(obj.respuesta or 'Se respondio el oficio').strip()[:200],
         )
+        if self.directa:
+            messages.success(self.request, f'Respuesta de {self.oficio.codigo} registrada y enviada a validación.')
+            return redirect('oficios:bandeja')
         messages.success(self.request, 'Respuesta registrada. Estado: ' + self.oficio.get_estado_display())
         return HttpResponseRedirect(reverse('oficios:detail', kwargs={'pk': self.oficio.pk}))

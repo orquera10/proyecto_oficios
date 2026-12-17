@@ -1,22 +1,15 @@
 from django.contrib.auth.backends import ModelBackend
+from django.contrib.auth.hashers import check_password
 
 
-class NoProfesionalesBackend(ModelBackend):
-    """Bloquea la autenticación de usuarios marcados como profesionales.
+# Huella de la antigua clave compartida del importador de OPD.
+CLAVE_IMPORTADA = 'pbkdf2_sha256$1000000$8u24HPzY8Uq2LP2X5y90xy$T/uVx3ZwQO77IMheb6rBEZvbcc3uv2kFILiUu+K5YiE='
 
-    Se aplica tanto al admin como al login normal, porque usa user_can_authenticate.
-    """
 
-    def user_can_authenticate(self, user):
-        can = super().user_can_authenticate(user)
-        if not can:
-            return False
-        try:
-            perfil = getattr(user, 'perfil', None)
-            if getattr(perfil, 'es_profesional', False):
-                return False
-        except Exception:
-            # No bloquear por errores inesperados
-            pass
-        return True
-
+class OficiosBackend(ModelBackend):
+    def authenticate(self, request, username=None, password=None, **kwargs):
+        user = super().authenticate(request, username, password, **kwargs)
+        if user and getattr(getattr(user, 'perfil', None), 'es_profesional', False):
+            if check_password(password, CLAVE_IMPORTADA):
+                return None
+        return user

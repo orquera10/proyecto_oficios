@@ -39,11 +39,33 @@ def contexto_permisos(request):
     return {'permisos': permisos(request.user)}
 
 
+def instituciones_en_linea(user):
+    from django.db.models import Q
+    from .models import Institucion
+
+    perfil = getattr(user, 'perfil', None)
+    if not user.is_active or not getattr(perfil, 'es_profesional', False):
+        return Institucion.objects.none()
+    return Institucion.objects.filter(
+        Q(perfiles=perfil) | Q(perfiles_asignados=perfil), tiene_internet=True
+    ).distinct()
+
+
+def pendientes_profesional(user):
+    from .models import Oficio
+
+    return Oficio.objects.filter(estado='asignado', institucion__in=instituciones_en_linea(user))
+
+
 def acciones(user, oficio):
     """Acciones del circuito para la pantalla y para cada escritura bajo bloqueo."""
     rol = sector(user)
     estado = oficio.estado
     autorizadas = set()
+    if getattr(getattr(user, 'perfil', None), 'es_profesional', False):
+        if estado == 'asignado' and instituciones_en_linea(user).filter(pk=oficio.institucion_id).exists():
+            autorizadas.add('responder')
+        return autorizadas
     if rol not in SECTORES or estado == 'enviado':
         return autorizadas
     if oficio.revision_pendiente or estado == 'en_revision':

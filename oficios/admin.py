@@ -83,9 +83,9 @@ class CustomUserAdmin(UserAdmin):
 # Resto de tus modelos admin...
 @admin.register(Institucion)
 class InstitucionAdmin(SimpleHistoryAdmin):
-    list_display = ('nombre', 'direccion', 'creado', 'actualizado')
+    list_display = ('nombre', 'tiene_internet', 'direccion', 'creado', 'actualizado')
     search_fields = ('nombre', 'direccion')
-    list_filter = ('creado', 'actualizado')
+    list_filter = ('tiene_internet', 'creado', 'actualizado')
     ordering = ('nombre',)
 
 @admin.register(CaratulaOficio)

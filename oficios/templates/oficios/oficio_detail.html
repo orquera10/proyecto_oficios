@@ -685,7 +685,7 @@
                                 <label for="institucion_asignar" class="form-label">Institución</label>
                                 <select class="form-select" id="institucion_asignar" name="institucion" required>
                                     {% for institucion in instituciones %}
-                                        <option value="{{ institucion.id }}" data-email="{{ institucion.email|default:'' }}" data-name="{{ institucion.nombre }}" {% if oficio.institucion and institucion.id == oficio.institucion.id %}selected{% endif %}>{{ institucion.nombre }}</option>
+                                        <option value="{{ institucion.id }}" data-email="{{ institucion.email|default:'' }}" data-name="{{ institucion.nombre }}" {% if oficio.institucion and institucion.id == oficio.institucion.id %}selected{% endif %}>{{ institucion.nombre }}{% if institucion.tiene_internet %} · Respuesta profesional habilitada{% endif %}</option>
                                     {% endfor %}
                                 </select>
                             </div>

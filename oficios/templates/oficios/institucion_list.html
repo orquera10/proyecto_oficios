@@ -34,7 +34,8 @@
             <tr>
               <th>Nombre</th>
               <th>Email</th>
-              <th>Direccion</th>
+              <th>Dirección</th>
+              <th>Internet</th>
               <th class="text-end table-actions">Acciones</th>
             </tr>
           </thead>
@@ -44,6 +45,7 @@
               <td>{{ inst.nombre }}</td>
               <td>{{ inst.email|default:"-" }}</td>
               <td>{{ inst.direccion|default:"-"|truncatechars:80 }}</td>
+              <td><span class="badge {% if inst.tiene_internet %}bg-success{% else %}bg-secondary{% endif %}">{{ inst.tiene_internet|yesno:"Sí,No" }}</span></td>
               <td class="text-end table-actions">
                 <div class="btn-group" role="group" aria-label="Acciones">
                   <a href="{% url 'oficios:institucion_detail' inst.pk %}" class="btn btn-sm btn-info" title="Ver"><i class="bi bi-eye-fill"></i></a>

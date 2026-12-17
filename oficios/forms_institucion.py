@@ -5,7 +5,7 @@ from .models import Institucion
 class InstitucionForm(forms.ModelForm):
     class Meta:
         model = Institucion
-        fields = ['nombre', 'email', 'direccion']
+        fields = ['nombre', 'email', 'direccion', 'tiene_internet']
         widgets = {
             'nombre': forms.TextInput(attrs={'class': 'form-control'}),
             'email': forms.EmailInput(attrs={'class': 'form-control'}),
@@ -20,6 +20,9 @@ class InstitucionForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
+            if isinstance(field.widget, forms.CheckboxInput):
+                field.widget.attrs['class'] = 'form-check-input'
+                continue
             existing = field.widget.attrs.get('class', '')
             field.widget.attrs['class'] = (existing + ' form-control').strip()
 
