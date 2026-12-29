@@ -2,6 +2,7 @@ from django.views import View
 from oficios.permissions import permisos
 from django.http import JsonResponse
 from django.db.models import Q
+from django.urls import reverse
 from .models import Nino, Parte
 from .forms import NinoForm, ParteForm
 
@@ -17,6 +18,8 @@ class NinoAPIView(PersonasAPIView):
     """API view para obtener la lista de niños con búsqueda"""
     def get(self, request, *args, **kwargs):
         search = request.GET.get('search', '').strip()
+        exclude_caso_id = request.GET.get('exclude_caso_id', '').strip()
+        exclude_pk = int(exclude_caso_id) if exclude_caso_id.isdigit() else None
         
         # Construir la consulta de búsqueda
         query = Q()
@@ -27,16 +30,34 @@ class NinoAPIView(PersonasAPIView):
                 Q(dni__icontains=search)
             )
         
-        # Obtener los niños que coincidan con la búsqueda
-        ninos = Nino.objects.filter(query).order_by('apellido', 'nombre')
+        # Obtener los niños que coincidan con la búsqueda y sus casos existentes
+        ninos = (
+            Nino.objects.filter(query)
+            .prefetch_related('casos')
+            .order_by('apellido', 'nombre')
+        )
         
         # Preparar los datos para la respuesta JSON
-        data = [{
-            'id': nino.id_ninos,  # Usamos id_ninos en lugar de id
-            'nombre': nino.nombre,
-            'apellido': nino.apellido,
-            'dni': nino.dni or '',
-        } for nino in ninos]
+        data = []
+        for nino in ninos:
+            casos_nino = sorted(nino.casos.all(), key=lambda c: c.creado, reverse=True)
+            if exclude_pk is not None:
+                casos_nino = [c for c in casos_nino if c.pk != exclude_pk]
+            data.append({
+                'id': nino.id_ninos,  # Usamos id_ninos en lugar de id
+                'nombre': nino.nombre,
+                'apellido': nino.apellido,
+                'dni': nino.dni or '',
+                'casos_existentes': [
+                    {
+                        'id': caso.pk,
+                        'codigo': caso.codigo or f'Caso {caso.pk}',
+                        'estado': caso.get_estado_display(),
+                        'url': reverse('casos:detail', kwargs={'pk': caso.pk}),
+                    }
+                    for caso in casos_nino
+                ],
+            })
         
         return JsonResponse(data, safe=False)
 
@@ -53,6 +74,7 @@ class NinoAPIView(PersonasAPIView):
                 'nombre': nino.nombre,
                 'apellido': nino.apellido,
                 'dni': nino.dni or '',
+                'casos_existentes': [],
             }
         }, status=201)
 

@@ -117,3 +117,47 @@ class EstadoCasoTests(TestCase):
         self.assertEstado(self.caso, 'CERRADO')
         Oficio.objects.filter(caso=self.caso).delete()
         self.assertEstado(self.caso, 'ABIERTO')
+
+
+class NinoCasoExistenteAPITests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username='nino_caso_api')
+        UsuarioPerfil.objects.create(
+            usuario=self.user,
+            id_sector=Sector.objects.create(nombre='Despacho Niñez'),
+        )
+        self.caso = Caso.objects.create(usuario=self.user)
+        self.nino_con_caso = Nino.objects.create(nombre='Mateo', apellido='Gomez', dni='50111222')
+        self.nino_sin_caso = Nino.objects.create(nombre='Sofia', apellido='Gomez', dni='50333444')
+        self.caso.ninos.add(self.nino_con_caso)
+
+    def test_api_ninos_informa_casos_existentes_y_excluye_caso_actual(self):
+        self.client.force_login(self.user)
+        url = reverse('personas:api_ninos')
+
+        response = self.client.get(url, {'search': 'Gomez'})
+        self.assertEqual(response.status_code, 200)
+        items = {item['id']: item for item in response.json()}
+
+        self.assertEqual(items[self.nino_sin_caso.id_ninos]['casos_existentes'], [])
+        self.assertEqual(
+            items[self.nino_con_caso.id_ninos]['casos_existentes'],
+            [{
+                'id': self.caso.pk,
+                'codigo': self.caso.codigo,
+                'estado': self.caso.get_estado_display(),
+                'url': reverse('casos:detail', kwargs={'pk': self.caso.pk}),
+            }],
+        )
+
+        response_excluido = self.client.get(url, {'search': 'Gomez', 'exclude_caso_id': self.caso.pk})
+        self.assertEqual(response_excluido.status_code, 200)
+        items_excluido = {item['id']: item for item in response_excluido.json()}
+        self.assertEqual(items_excluido[self.nino_con_caso.id_ninos]['casos_existentes'], [])
+
+    def test_caso_form_template_incluye_dialog_nino_con_caso(self):
+        template_path = Path(__file__).resolve().parent / 'templates' / 'casos' / 'caso_form.html'
+        content = template_path.read_text(encoding='utf-8')
+        self.assertIn('<dialog id="ninoCasoExistenteDialog"', content)
+        self.assertIn('ninoCasoExistenteDialog.showModal()', content)
+
