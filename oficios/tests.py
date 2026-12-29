@@ -848,5 +848,6 @@ class QuickCreateJuzgadoInstitucionTests(TestCase):
                 self.assertEqual(res.status_code, 200)
                 self.assertContains(res, 'id="juzgadoQuickCreateDialog"')
                 self.assertContains(res, 'id="institucionQuickCreateDialog"')
-                self.assertContains(res, 'data-open-dialog="juzgadoQuickCreateDialog"')
-                self.assertContains(res, 'data-open-dialog="institucionQuickCreateDialog"')
+                self.assertNotContains(res, 'data-open-dialog="juzgadoQuickCreateDialog"')
+                self.assertNotContains(res, 'data-open-dialog="institucionQuickCreateDialog"')
+                self.assertContains(res, 'select2-quick-add')

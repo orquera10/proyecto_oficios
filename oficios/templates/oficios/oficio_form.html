@@ -205,9 +205,6 @@
                                     </div>
                                     <div class="col-12 col-md-5">
                                         {{ form.juzgado|as_crispy_field }}
-                                        <button type="button" class="btn btn-sm btn-outline-primary mt-1" data-open-dialog="juzgadoQuickCreateDialog">
-                                            <i class="fas fa-plus me-1"></i>Carga rápida de agente
-                                        </button>
                                     </div>
                                     <div class="col-12 col-md-3">
                                         {% include 'oficios/_agente_categoria.html' %}
@@ -227,9 +224,6 @@
                                         {% else %}
                                             {{ form.instituciones|as_crispy_field }}
                                         {% endif %}
-                                        <button type="button" class="btn btn-sm btn-outline-primary mt-1" data-open-dialog="institucionQuickCreateDialog">
-                                            <i class="fas fa-plus me-1"></i>Carga rápida de institución
-                                        </button>
                                     </div>
                                 </div>
                                 {% endif %}
@@ -336,15 +330,68 @@
 
 <script>
 $(document).ready(function() {
-    // Inicializar select2 para los selects existentes
-    $('select').select2({
+    const baseSelect2Config = {
         theme: 'bootstrap-5',
         width: '100%',
         placeholder: 'Seleccione una opción',
         allowClear: true,
         dropdownParent: $('#oficio-form'),
         dropdownAutoWidth: true
-    });
+    };
+
+    // Inicializar select2 para los selects existentes (excluye los selects dentro de dialogs)
+    $('#oficio-form select').not('#id_juzgado, #id_institucion, #id_instituciones').select2(baseSelect2Config);
+
+    function openQuickDialog(dialogId, prefillInputId, prefillValue) {
+        const dialog = document.getElementById(dialogId);
+        if (!dialog) return;
+        const form = dialog.querySelector('form');
+        if (form) form.reset();
+        dialog.querySelectorAll('.alert').forEach(el => {
+            el.classList.add('d-none');
+            el.textContent = '';
+        });
+        if (prefillInputId && prefillValue) {
+            const input = document.getElementById(prefillInputId);
+            if (input) input.value = prefillValue;
+        }
+        dialog.showModal();
+    }
+
+    function initSelect2WithQuickAdd(selector, dialogId, prefillInputId, itemLabel) {
+        const selectEl = $(selector);
+        if (!selectEl.length) return;
+        selectEl.select2({
+            ...baseSelect2Config,
+            language: {
+                noResults: function() {
+                    const searchField = document.querySelector('.select2-container--open .select2-search__field');
+                    const term = searchField ? searchField.value.trim() : '';
+                    const wrapper = $('<div class="py-1"></div>');
+                    wrapper.append($('<div class="small text-muted mb-2"></div>').text('No se encontraron resultados.'));
+                    const btn = $('<button type="button" class="btn btn-sm btn-primary w-100 select2-quick-add"></button>');
+                    btn.append('<i class="fas fa-plus me-1"></i>');
+                    btn.append(document.createTextNode(term ? `Agregar ${itemLabel} "${term}"` : `Agregar ${itemLabel}`));
+                    btn.on('mousedown', function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    });
+                    btn.on('click', function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        selectEl.select2('close');
+                        openQuickDialog(dialogId, prefillInputId, term);
+                    });
+                    wrapper.append(btn);
+                    return wrapper;
+                }
+            }
+        });
+    }
+
+    initSelect2WithQuickAdd('#id_juzgado', 'juzgadoQuickCreateDialog', 'quick_juzgado_nombre', 'agente');
+    initSelect2WithQuickAdd('#id_institucion', 'institucionQuickCreateDialog', 'quick_institucion_nombre', 'institución');
+    initSelect2WithQuickAdd('#id_instituciones', 'institucionQuickCreateDialog', 'quick_institucion_nombre', 'institución');
     
     // Configurar select2 para los nuevos selects que se agreguen dinámicamente
     $(document).on('select2:open', function() {
@@ -484,20 +531,6 @@ $(document).ready(function() {
             container.append(document.createTextNode(line));
         });
     }
-
-    document.querySelectorAll('[data-open-dialog]').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const dialog = document.getElementById(btn.dataset.openDialog);
-            if (!dialog) return;
-            const form = dialog.querySelector('form');
-            if (form) form.reset();
-            dialog.querySelectorAll('.alert').forEach(el => {
-                el.classList.add('d-none');
-                el.textContent = '';
-            });
-            dialog.showModal();
-        });
-    });
 
     document.querySelectorAll('[data-close-dialog]').forEach(btn => {
         btn.addEventListener('click', () => {
