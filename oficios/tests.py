@@ -18,7 +18,7 @@ from personas.models import Nino
 
 from .forms import OficioForm, OficioJudicialForm, OficioMPAForm, NotaForm
 from .filters import OficioFilter
-from .models import Oficio, OficioMPA, OficioJudicial, Nota, Institucion, MovimientoOficio, oficio_upload_path
+from .models import Oficio, OficioMPA, OficioJudicial, Nota, Institucion, MovimientoOficio, Juzgado, CategoriaJuzgado, oficio_upload_path
 
 
 class InstitucionCoordinacionEditTests(TestCase):
@@ -753,3 +753,33 @@ class OficioDespachoPermissionsTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Car&aacute;tula del documento:')
+
+
+class AgenteCategoriaReadonlyTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username='agente_cat')
+        UsuarioPerfil.objects.create(
+            usuario=self.user,
+            id_sector=Sector.objects.create(nombre='Despacho Niñez'),
+        )
+        self.categoria = CategoriaJuzgado.objects.create(nombre='Juzgados de Familia')
+        self.juzgado = Juzgado.objects.create(nombre='Juzgado 1', id_categoria=self.categoria)
+        self.juzgado_sin_cat = Juzgado.objects.create(nombre='Juzgado 2')
+
+    def test_form_renderiza_categoria_readonly_y_mapa_json(self):
+        self.client.force_login(self.user)
+        for url in ('/oficios/nuevo/judicial/', '/oficios/nuevo/mpa/'):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'id="id_agente_categoria"')
+                self.assertContains(response, 'readonly')
+                self.assertContains(response, 'id="juzgados-categorias-data"')
+                self.assertContains(response, 'JUZGADOS DE FAMILIA')
+                self.assertEqual(
+                    response.context['form'].juzgados_categorias_map(),
+                    {
+                        str(self.juzgado.pk): 'JUZGADOS DE FAMILIA',
+                        str(self.juzgado_sin_cat.pk): '',
+                    },
+                )

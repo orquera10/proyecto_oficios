@@ -150,10 +150,13 @@
                                     <div class="col-12 col-md-4 ps-md-1">
                                         {{ form.fecha_vencimiento|as_crispy_field }}
                                     </div>
-                                    <div class="col-12 col-md-6">
+                                    <div class="col-12 col-md-5">
                                         {{ form.juzgado|as_crispy_field }}
                                     </div>
-                                    <div class="col-12 col-md-6">
+                                    <div class="col-12 col-md-3">
+                                        {% include 'oficios/_agente_categoria.html' %}
+                                    </div>
+                                    <div class="col-12 col-md-4">
                                         {{ form.caratula|as_crispy_field }}
                                     </div>
                                     <div class="col-12 col-md-12">
@@ -191,6 +194,7 @@
 {% endblock %}
 
 {% block extra_js %}
+{{ form.juzgados_categorias_map|json_script:"juzgados-categorias-data" }}
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
@@ -296,6 +300,27 @@ $(document).ready(function() {
         el.addEventListener('change', updateFechaVencimientoPreview);
     });
     updateFechaVencimientoPreview();
+
+    const juzgadoSelect = $('#id_juzgado');
+    const categoriaInput = document.getElementById('id_agente_categoria');
+    const categoriasEl = document.getElementById('juzgados-categorias-data');
+    const categoriasMap = categoriasEl ? JSON.parse(categoriasEl.textContent) : {};
+
+    function updateAgenteCategoria() {
+        if (!categoriaInput || !juzgadoSelect.length) return;
+        const selectedId = juzgadoSelect.val() || '';
+        if (!selectedId) {
+            categoriaInput.value = '';
+            categoriaInput.placeholder = 'Seleccione un agente emisor';
+            return;
+        }
+        const categoria = categoriasMap[String(selectedId)] || '';
+        categoriaInput.value = categoria;
+        categoriaInput.placeholder = categoria ? '' : 'Sin categoría';
+    }
+
+    juzgadoSelect.on('change', updateAgenteCategoria);
+    updateAgenteCategoria();
 });
 </script>
 {% endblock %}

@@ -68,6 +68,14 @@ class OficioForm(forms.ModelForm):
                 raise forms.ValidationError("Solo se permiten archivos PDF, ZIP o RAR.")
         return archivo
 
+    def juzgados_categorias_map(self):
+        if 'juzgado' not in self.fields:
+            return {}
+        return {
+            str(juzgado.pk): (juzgado.id_categoria.nombre if juzgado.id_categoria else '')
+            for juzgado in self.fields['juzgado'].queryset
+        }
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # Set initial fecha_emision to now if not set
@@ -101,6 +109,7 @@ class OficioForm(forms.ModelForm):
 
         # Placeholders y labels vacios para selects opcionales
         if 'juzgado' in self.fields:
+            self.fields['juzgado'].queryset = Juzgado.objects.select_related('id_categoria').order_by('nombre')
             self.fields['juzgado'].empty_label = 'Seleccione agente emisor (opcional)'
         if 'caratula' in self.fields:
             self.fields['caratula'].empty_label = 'Seleccione caratula (opcional)'
