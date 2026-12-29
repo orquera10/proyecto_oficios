@@ -783,3 +783,70 @@ class AgenteCategoriaReadonlyTests(TestCase):
                         str(self.juzgado_sin_cat.pk): '',
                     },
                 )
+
+
+class QuickCreateJuzgadoInstitucionTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username='quick_despacho')
+        UsuarioPerfil.objects.create(
+            usuario=self.user,
+            id_sector=Sector.objects.create(nombre='Despacho Niñez'),
+        )
+        self.opd_user = get_user_model().objects.create_user(username='quick_opd')
+        UsuarioPerfil.objects.create(
+            usuario=self.opd_user,
+            id_sector=Sector.objects.create(nombre='Coordinación OPD'),
+        )
+        self.categoria = CategoriaJuzgado.objects.create(nombre='Defensorías')
+
+    def test_quick_create_juzgado_y_validaciones(self):
+        url = reverse('oficios:api_juzgado_create')
+        self.client.force_login(self.opd_user)
+        self.assertEqual(self.client.post(url, {'nombre': 'No Permitido'}).status_code, 403)
+
+        self.client.force_login(self.user)
+        res = self.client.post(url, {
+            'nombre': 'Defensoria 1',
+            'id_categoria': self.categoria.pk,
+            'telefono': '388400000',
+        })
+        self.assertEqual(res.status_code, 201)
+        data = res.json()
+        self.assertTrue(data['ok'])
+        self.assertEqual(data['item']['nombre'], 'DEFENSORIA 1')
+        self.assertEqual(data['item']['categoria'], 'DEFENSORÍAS')
+
+        dup = self.client.post(url, {'nombre': 'defensoria 1'})
+        self.assertEqual(dup.status_code, 400)
+        self.assertIn('nombre', dup.json()['errors'])
+
+    def test_quick_create_institucion_y_validaciones(self):
+        url = reverse('oficios:api_institucion_create')
+        self.client.force_login(self.opd_user)
+        self.assertEqual(self.client.post(url, {'nombre': 'No Permitido'}).status_code, 403)
+
+        self.client.force_login(self.user)
+        res = self.client.post(url, {
+            'nombre': 'Escuela Nueva',
+            'email': 'escuela@example.com',
+            'tiene_internet': 'on',
+        })
+        self.assertEqual(res.status_code, 201)
+        data = res.json()
+        self.assertTrue(data['ok'])
+        self.assertEqual(data['item']['nombre'], 'ESCUELA NUEVA')
+
+        dup = self.client.post(url, {'nombre': 'escuela nueva'})
+        self.assertEqual(dup.status_code, 400)
+        self.assertIn('nombre', dup.json()['errors'])
+
+    def test_oficio_form_renderiza_modales_carga_rapida(self):
+        self.client.force_login(self.user)
+        for url in ('/oficios/nuevo/judicial/', '/oficios/nuevo/mpa/'):
+            with self.subTest(url=url):
+                res = self.client.get(url)
+                self.assertEqual(res.status_code, 200)
+                self.assertContains(res, 'id="juzgadoQuickCreateDialog"')
+                self.assertContains(res, 'id="institucionQuickCreateDialog"')
+                self.assertContains(res, 'data-open-dialog="juzgadoQuickCreateDialog"')
+                self.assertContains(res, 'data-open-dialog="institucionQuickCreateDialog"')

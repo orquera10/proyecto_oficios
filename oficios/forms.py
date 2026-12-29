@@ -1,7 +1,7 @@
 from django import forms
 from django.utils import timezone
 from .models import (
-    Oficio, OficioMPA, OficioJudicial, Nota, Institucion, Caratula, Juzgado, CaratulaOficio
+    Oficio, OficioMPA, OficioJudicial, Nota, Institucion, Caratula, Juzgado, CategoriaJuzgado, CaratulaOficio
 )
 
 
@@ -75,6 +75,9 @@ class OficioForm(forms.ModelForm):
             str(juzgado.pk): (juzgado.id_categoria.nombre if juzgado.id_categoria else '')
             for juzgado in self.fields['juzgado'].queryset
         }
+
+    def categorias_juzgado(self):
+        return CategoriaJuzgado.objects.all().order_by('nombre')
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

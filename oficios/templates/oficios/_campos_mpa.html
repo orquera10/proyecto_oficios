@@ -17,7 +17,12 @@
 
     <h5 class="mpa-section"><i class="bi bi-file-earmark-text" aria-hidden="true"></i>Origen y carátula</h5>
     <div class="row g-3">
-        <div class="col-12 col-md-5">{{ form.juzgado|as_crispy_field }}</div>
+        <div class="col-12 col-md-5">
+            {{ form.juzgado|as_crispy_field }}
+            <button type="button" class="btn btn-sm btn-outline-primary mt-1" data-open-dialog="juzgadoQuickCreateDialog">
+                <i class="fas fa-plus me-1"></i>Carga rápida de agente
+            </button>
+        </div>
         <div class="col-12 col-md-3">{% include 'oficios/_agente_categoria.html' %}</div>
         <div class="col-12 col-md-4">{{ form.caratula|as_crispy_field }}</div>
         <div class="col-12">{{ form.caratula_oficio|as_crispy_field }}</div>
@@ -32,6 +37,9 @@
             {% else %}
                 {{ form.instituciones|as_crispy_field }}
             {% endif %}
+            <button type="button" class="btn btn-sm btn-outline-primary mt-1" data-open-dialog="institucionQuickCreateDialog">
+                <i class="fas fa-plus me-1"></i>Carga rápida de institución
+            </button>
         </div>
     </div>
 </div>

@@ -1,14 +1,15 @@
-from django.views.generic import ListView, CreateView, DetailView, UpdateView, DeleteView
+from django.views.generic import ListView, CreateView, DetailView, UpdateView, DeleteView, View
 from django.urls import reverse_lazy
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models.deletion import ProtectedError
 from django.db.models import Q
+from django.http import JsonResponse
 from django.shortcuts import redirect
 
 from .models import Juzgado
 from .forms_juzgado import JuzgadoForm
-from .permissions import CoordinacionOPDWriteBlockMixin, CoordinacionOPDContextMixin
+from .permissions import CoordinacionOPDWriteBlockMixin, CoordinacionOPDContextMixin, permisos
 
 
 class JuzgadoListView(CoordinacionOPDContextMixin, LoginRequiredMixin, ListView):
@@ -98,3 +99,23 @@ class JuzgadoDeleteView(CoordinacionOPDWriteBlockMixin, LoginRequiredMixin, Dele
                 f'No se puede eliminar porque tiene {total} oficio(s) asociado(s).'
             )
             return redirect('oficios:juzgado_detail', pk=self.object.pk)
+
+
+class JuzgadoQuickCreateAPIView(View):
+    """Crea un juzgado/agente emisor por AJAX desde el formulario de oficio."""
+
+    def post(self, request, *args, **kwargs):
+        if not request.user.is_authenticated or not permisos(request.user)['gestion']:
+            return JsonResponse({'ok': False, 'error': 'Acceso no permitido.'}, status=403)
+        form = JuzgadoForm(request.POST)
+        if not form.is_valid():
+            return JsonResponse({'ok': False, 'errors': form.errors}, status=400)
+        juzgado = form.save()
+        return JsonResponse({
+            'ok': True,
+            'item': {
+                'id': juzgado.pk,
+                'nombre': juzgado.nombre,
+                'categoria': juzgado.id_categoria.nombre if juzgado.id_categoria else '',
+            },
+        }, status=201)

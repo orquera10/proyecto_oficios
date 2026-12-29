@@ -2,6 +2,59 @@
 {% load crispy_forms_tags %}
 
 {% block extra_css %}
+<style>
+    dialog.oficio-quick-dialog {
+        border: 1px solid #d9e2ec;
+        border-radius: 0.75rem;
+        padding: 0;
+        max-width: 560px;
+        width: calc(100% - 2rem);
+        background: #ffffff;
+        color: var(--text-900, #0b1726);
+        box-shadow: 0 1rem 2.5rem rgba(15, 23, 42, 0.25);
+    }
+    dialog.oficio-quick-dialog:modal {
+        overscroll-behavior: contain;
+    }
+    dialog.oficio-quick-dialog::backdrop {
+        overflow: hidden;
+        overscroll-behavior: contain;
+        background: rgba(15, 23, 42, 0.55);
+    }
+    .oficio-quick-dialog__header,
+    .oficio-quick-dialog__body,
+    .oficio-quick-dialog__footer {
+        padding: 1rem 1.25rem;
+    }
+    .oficio-quick-dialog__header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        border-bottom: 1px solid #e7edf4;
+    }
+    .oficio-quick-dialog__footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.5rem;
+        border-top: 1px solid #e7edf4;
+    }
+    html[data-theme="dark"] dialog.oficio-quick-dialog {
+        background-color: #111827;
+        color: #f8fafc;
+        border-color: rgba(255, 255, 255, 0.16);
+    }
+    html[data-theme="dark"] dialog.oficio-quick-dialog .oficio-quick-dialog__header,
+    html[data-theme="dark"] dialog.oficio-quick-dialog .oficio-quick-dialog__footer {
+        border-color: rgba(255, 255, 255, 0.16);
+    }
+    html[data-theme="dark"] dialog.oficio-quick-dialog .form-control,
+    html[data-theme="dark"] dialog.oficio-quick-dialog .form-select {
+        background-color: #0f1a28;
+        color: #f1f5f9;
+        border-color: rgba(255, 255, 255, 0.16);
+    }
+</style>
 {% if form.es_mpa %}
 <style>
     .mpa-fields .row > * { min-width: 0; }
@@ -152,6 +205,9 @@
                                     </div>
                                     <div class="col-12 col-md-5">
                                         {{ form.juzgado|as_crispy_field }}
+                                        <button type="button" class="btn btn-sm btn-outline-primary mt-1" data-open-dialog="juzgadoQuickCreateDialog">
+                                            <i class="fas fa-plus me-1"></i>Carga rápida de agente
+                                        </button>
                                     </div>
                                     <div class="col-12 col-md-3">
                                         {% include 'oficios/_agente_categoria.html' %}
@@ -171,6 +227,9 @@
                                         {% else %}
                                             {{ form.instituciones|as_crispy_field }}
                                         {% endif %}
+                                        <button type="button" class="btn btn-sm btn-outline-primary mt-1" data-open-dialog="institucionQuickCreateDialog">
+                                            <i class="fas fa-plus me-1"></i>Carga rápida de institución
+                                        </button>
                                     </div>
                                 </div>
                                 {% endif %}
@@ -191,6 +250,81 @@
         </div>
     </div>
 </div>
+
+<dialog id="juzgadoQuickCreateDialog" class="oficio-quick-dialog" aria-labelledby="juzgadoQuickCreateTitle">
+    <form id="juzgado-quick-create-form">
+        <div class="oficio-quick-dialog__header">
+            <h1 id="juzgadoQuickCreateTitle" class="h5 mb-0">Carga rápida de agente emisor</h1>
+            <button type="button" class="btn-close" data-close-dialog="juzgadoQuickCreateDialog" aria-label="Cerrar"></button>
+        </div>
+        <div class="oficio-quick-dialog__body">
+            <div id="juzgado-quick-errors" class="alert alert-danger d-none" role="alert"></div>
+            <div class="row g-3">
+                <div class="col-12">
+                    <label for="quick_juzgado_nombre" class="form-label">Nombre del Juzgado/Agente <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="quick_juzgado_nombre" name="nombre" required autofocus>
+                </div>
+                <div class="col-12 col-md-6">
+                    <label for="quick_juzgado_categoria" class="form-label">Categoría</label>
+                    <select class="form-select" id="quick_juzgado_categoria" name="id_categoria">
+                        <option value="">---------</option>
+                        {% for cat in form.categorias_juzgado %}
+                        <option value="{{ cat.pk }}">{{ cat.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 col-md-6">
+                    <label for="quick_juzgado_telefono" class="form-label">Teléfono</label>
+                    <input type="text" class="form-control" id="quick_juzgado_telefono" name="telefono">
+                </div>
+                <div class="col-12">
+                    <label for="quick_juzgado_direccion" class="form-label">Dirección</label>
+                    <textarea class="form-control" id="quick_juzgado_direccion" name="direccion" rows="2"></textarea>
+                </div>
+            </div>
+        </div>
+        <div class="oficio-quick-dialog__footer">
+            <button type="button" class="btn btn-secondary" data-close-dialog="juzgadoQuickCreateDialog">Cancelar</button>
+            <button type="submit" class="btn btn-primary">Guardar agente</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="institucionQuickCreateDialog" class="oficio-quick-dialog" aria-labelledby="institucionQuickCreateTitle">
+    <form id="institucion-quick-create-form">
+        <div class="oficio-quick-dialog__header">
+            <h1 id="institucionQuickCreateTitle" class="h5 mb-0">Carga rápida de institución</h1>
+            <button type="button" class="btn-close" data-close-dialog="institucionQuickCreateDialog" aria-label="Cerrar"></button>
+        </div>
+        <div class="oficio-quick-dialog__body">
+            <div id="institucion-quick-errors" class="alert alert-danger d-none" role="alert"></div>
+            <div class="row g-3">
+                <div class="col-12">
+                    <label for="quick_institucion_nombre" class="form-label">Nombre de la Institución <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="quick_institucion_nombre" name="nombre" required autofocus>
+                </div>
+                <div class="col-12">
+                    <label for="quick_institucion_email" class="form-label">Email</label>
+                    <input type="email" class="form-control" id="quick_institucion_email" name="email">
+                </div>
+                <div class="col-12">
+                    <label for="quick_institucion_direccion" class="form-label">Dirección</label>
+                    <textarea class="form-control" id="quick_institucion_direccion" name="direccion" rows="2"></textarea>
+                </div>
+                <div class="col-12">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="quick_institucion_internet" name="tiene_internet">
+                        <label class="form-check-label" for="quick_institucion_internet">Tiene internet</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="oficio-quick-dialog__footer">
+            <button type="button" class="btn btn-secondary" data-close-dialog="institucionQuickCreateDialog">Cancelar</button>
+            <button type="submit" class="btn btn-primary">Guardar institución</button>
+        </div>
+    </form>
+</dialog>
 {% endblock %}
 
 {% block extra_js %}
@@ -321,6 +455,121 @@ $(document).ready(function() {
 
     juzgadoSelect.on('change', updateAgenteCategoria);
     updateAgenteCategoria();
+
+    function getCookie(name) {
+        const cookies = document.cookie ? document.cookie.split(';') : [];
+        for (let cookie of cookies) {
+            cookie = cookie.trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                return decodeURIComponent(cookie.substring(name.length + 1));
+            }
+        }
+        return '';
+    }
+
+    function renderQuickErrors(containerSelector, errors, fallbackMessage) {
+        const container = $(containerSelector);
+        const lines = [];
+        Object.keys(errors || {}).forEach(field => {
+            const messages = Array.isArray(errors[field]) ? errors[field] : [errors[field]];
+            messages.forEach(message => lines.push(message));
+        });
+        container.removeClass('d-none').empty();
+        if (!lines.length) {
+            container.text(fallbackMessage || 'No se pudo guardar. Revisá los datos cargados.');
+            return;
+        }
+        lines.forEach((line, idx) => {
+            if (idx > 0) container.append('<br>');
+            container.append(document.createTextNode(line));
+        });
+    }
+
+    document.querySelectorAll('[data-open-dialog]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const dialog = document.getElementById(btn.dataset.openDialog);
+            if (!dialog) return;
+            const form = dialog.querySelector('form');
+            if (form) form.reset();
+            dialog.querySelectorAll('.alert').forEach(el => {
+                el.classList.add('d-none');
+                el.textContent = '';
+            });
+            dialog.showModal();
+        });
+    });
+
+    document.querySelectorAll('[data-close-dialog]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const dialog = document.getElementById(btn.dataset.closeDialog);
+            if (dialog) dialog.close();
+        });
+    });
+
+    $('#juzgado-quick-create-form').on('submit', function(e) {
+        e.preventDefault();
+        $('#juzgado-quick-errors').addClass('d-none').empty();
+        $.ajax({
+            url: '{% url "oficios:api_juzgado_create" %}',
+            method: 'POST',
+            data: $(this).serialize(),
+            headers: { 'X-CSRFToken': getCookie('csrftoken') },
+            success: function(response) {
+                const item = response.item;
+                if (item) {
+                    categoriasMap[String(item.id)] = item.categoria || '';
+                    if (!juzgadoSelect.find(`option[value="${item.id}"]`).length) {
+                        juzgadoSelect.append(new Option(item.nombre, item.id, true, true));
+                    }
+                    juzgadoSelect.val(String(item.id)).trigger('change');
+                }
+                document.getElementById('juzgadoQuickCreateDialog')?.close();
+            },
+            error: function(xhr) {
+                const msg = xhr.responseJSON && xhr.responseJSON.error;
+                renderQuickErrors('#juzgado-quick-errors', xhr.responseJSON && xhr.responseJSON.errors, msg);
+            }
+        });
+    });
+
+    $('#institucion-quick-create-form').on('submit', function(e) {
+        e.preventDefault();
+        $('#institucion-quick-errors').addClass('d-none').empty();
+        $.ajax({
+            url: '{% url "oficios:api_institucion_create" %}',
+            method: 'POST',
+            data: $(this).serialize(),
+            headers: { 'X-CSRFToken': getCookie('csrftoken') },
+            success: function(response) {
+                const item = response.item;
+                if (item) {
+                    const singleSelect = $('#id_institucion');
+                    const multiSelect = $('#id_instituciones');
+                    if (singleSelect.length) {
+                        if (!singleSelect.find(`option[value="${item.id}"]`).length) {
+                            singleSelect.append(new Option(item.nombre, item.id, true, true));
+                        }
+                        singleSelect.val(String(item.id)).trigger('change');
+                    }
+                    if (multiSelect.length) {
+                        const selected = (multiSelect.val() || []).map(String);
+                        if (!multiSelect.find(`option[value="${item.id}"]`).length) {
+                            multiSelect.append(new Option(item.nombre, item.id, true, true));
+                        }
+                        if (!selected.includes(String(item.id))) {
+                            selected.push(String(item.id));
+                        }
+                        multiSelect.val(selected).trigger('change');
+                    }
+                }
+                document.getElementById('institucionQuickCreateDialog')?.close();
+            },
+            error: function(xhr) {
+                const msg = xhr.responseJSON && xhr.responseJSON.error;
+                renderQuickErrors('#institucion-quick-errors', xhr.responseJSON && xhr.responseJSON.errors, msg);
+            }
+        });
+    });
 });
 </script>
 {% endblock %}

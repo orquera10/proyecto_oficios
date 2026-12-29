@@ -1,14 +1,15 @@
-from django.views.generic import ListView, CreateView, DetailView, UpdateView, DeleteView
+from django.views.generic import ListView, CreateView, DetailView, UpdateView, DeleteView, View
 from django.urls import reverse_lazy
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models.deletion import ProtectedError
 from django.db.models import Q
+from django.http import JsonResponse
 from django.shortcuts import redirect
 
 from .models import Institucion
 from .forms_institucion import InstitucionForm
-from .permissions import SECTORES, sector, CoordinacionOPDWriteBlockMixin, CoordinacionOPDContextMixin
+from .permissions import SECTORES, sector, CoordinacionOPDWriteBlockMixin, CoordinacionOPDContextMixin, permisos
 
 
 class InstitucionListView(CoordinacionOPDContextMixin, LoginRequiredMixin, ListView):
@@ -101,3 +102,22 @@ class InstitucionDeleteView(CoordinacionOPDWriteBlockMixin, LoginRequiredMixin, 
                 f'No se puede eliminar porque tiene {total} oficio(s) asociado(s).'
             )
             return redirect('oficios:institucion_detail', pk=self.object.pk)
+
+
+class InstitucionQuickCreateAPIView(View):
+    """Crea una institución por AJAX desde el formulario de oficio."""
+
+    def post(self, request, *args, **kwargs):
+        if not request.user.is_authenticated or not permisos(request.user)['gestion']:
+            return JsonResponse({'ok': False, 'error': 'Acceso no permitido.'}, status=403)
+        form = InstitucionForm(request.POST)
+        if not form.is_valid():
+            return JsonResponse({'ok': False, 'errors': form.errors}, status=400)
+        institucion = form.save()
+        return JsonResponse({
+            'ok': True,
+            'item': {
+                'id': institucion.pk,
+                'nombre': institucion.nombre,
+            },
+        }, status=201)

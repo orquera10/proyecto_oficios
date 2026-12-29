@@ -1,10 +1,12 @@
 from django.urls import path
 from . import views
 from .juzgado_views import (
-    JuzgadoListView, JuzgadoCreateView, JuzgadoDetailView, JuzgadoUpdateView, JuzgadoDeleteView
+    JuzgadoListView, JuzgadoCreateView, JuzgadoDetailView, JuzgadoUpdateView, JuzgadoDeleteView,
+    JuzgadoQuickCreateAPIView,
 )
 from .institucion_views import (
-    InstitucionListView, InstitucionCreateView, InstitucionDetailView, InstitucionUpdateView, InstitucionDeleteView
+    InstitucionListView, InstitucionCreateView, InstitucionDetailView, InstitucionUpdateView, InstitucionDeleteView,
+    InstitucionQuickCreateAPIView,
 )
 from .categoria_views import (
     CategoriaListView, CategoriaCreateView, CategoriaDetailView, CategoriaUpdateView, CategoriaDeleteView
@@ -29,8 +31,10 @@ urlpatterns = [
     path('estado/<str:estado>/', views.OficioEstadoListView.as_view(), name='list_by_estado'),
     path('referencias/', views.referencias_home, name='referencias_home'),
     
-    # API para búsqueda de niños
+    # API para búsqueda de niños y carga rápida
     path('api/ninos/buscar/', views.buscar_ninos, name='buscar_ninos'),
+    path('api/juzgados/', JuzgadoQuickCreateAPIView.as_view(), name='api_juzgado_create'),
+    path('api/instituciones/', InstitucionQuickCreateAPIView.as_view(), name='api_institucion_create'),
     
     # Acción para marcar oficio como enviado
     path('<int:pk>/enviar/', views.OficioEnviarView.as_view(), name='enviar'),
